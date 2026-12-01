@@ -1,10 +1,15 @@
 # Cloudflare Worker + Static Assets config for the M&M Websites studio site.
 # Account: 04589d44a6a692ce9e19c79c60a0e284
-# Custom domains (already attached): mnmwebsitesforyou.com and www.mnmwebsitesforyou.com
+# Custom domains are declared below, so every deploy (including Workers Builds on push)
+# re-attaches them instead of relying on settings made once in the dashboard.
 name = "mnm-websites"
 main = "worker.js"
 compatibility_date = "2026-11-01"
 workers_dev = true
+routes = [
+  { pattern = "mnmwebsitesforyou.com", custom_domain = true },
+  { pattern = "www.mnmwebsitesforyou.com", custom_domain = true },
+]
 
 [assets]
 directory = "./"

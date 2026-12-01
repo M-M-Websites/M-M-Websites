@@ -71,7 +71,7 @@ The site is a Cloudflare Worker named `mnm-websites` with Static Assets. The Wor
 
 Config is in `wrangler.toml` and `worker.js`. `.assetsignore` keeps `tests/`, `scripts/`, the README, Wrangler files and similar off the live site. `_headers` is applied as the Worker's asset headers (HSTS, CSP and caching). The CSP allows the Cloudflare Web Analytics beacon (`static.cloudflareinsights.com` script, `cloudflareinsights.com` reporting). HSTS is `max-age=31536000; includeSubDomains` without `preload`. `CNAME` is only for GitHub Pages and is ignored here.
 
-Pushes to GitHub do **not** redeploy the Worker automatically. After a change, either run `npx wrangler deploy` from this repo (needs a Cloudflare login with access to the account), or use the redeploy kit documented alongside this project.
+Cloudflare Workers Builds is connected to this repo, so every push to `main` builds and deploys the Worker in about a minute. Both custom domains are declared in `wrangler.toml` (`routes` with `custom_domain = true`), so each deploy re-attaches them. If the domain ever stops loading while `https://mnm-websites.mnmwebsitesforyou.workers.dev` still works, the Worker is fine and the problem is the domain: check the zone is Active in Cloudflare and the registration is current at Namecheap.
 
 One-time setup already done:
 
