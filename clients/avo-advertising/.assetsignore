@@ -1,0 +1,17 @@
+# Files that must not be published with the Worker static assets.
+.git
+.gitignore
+.assetsignore
+.DS_Store
+node_modules
+tests
+scripts
+README.md
+wrangler.toml
+wrangler.json
+wrangler.jsonc
+worker.js
+package.json
+package-lock.json
+*.md
+*.log

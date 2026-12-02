@@ -1,5 +1,4 @@
-# Preview: keep crawlers out until launch. At launch set PREVIEW = False in scripts/build.py.
 User-agent: *
-Disallow: /
+Allow: /
 
-Sitemap: https://mnmwebsitesforyou.com/clients/avo-advertising/sitemap.xml
+Sitemap: https://avoad.com/sitemap.xml

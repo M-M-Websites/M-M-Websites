@@ -9,8 +9,8 @@ crawlers; set PREVIEW = False and change SITE_URL when the site gets its own dom
 """
 import json, os, html
 
-PREVIEW = True
-SITE_URL = 'https://mnmwebsitesforyou.com/clients/avo-advertising/'   # change to the real domain at launch
+PREVIEW = False
+SITE_URL = 'https://avoad.com/'
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 LASTMOD = '2026-12-01'
 

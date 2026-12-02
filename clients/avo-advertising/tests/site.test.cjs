@@ -11,6 +11,7 @@ const http = require('http'), fs = require('fs'), path = require('path');
 const SITE = path.resolve(__dirname, '..');
 const ROOT = path.resolve(SITE, '../..');
 const BASE_PATH = '/clients/avo-advertising/';
+const LIVE_URL = 'https://avoad.com/';
 const req = (m) => { try { return require(m); } catch (e) { return require(path.join(ROOT, 'tests/node_modules', m)); } };
 const { chromium } = req('playwright');
 const AXE = fs.readFileSync(require.resolve('axe-core/axe.min.js', { paths: [__dirname, path.join(ROOT, 'tests')] }), 'utf8');
@@ -77,13 +78,13 @@ const decode = (s) => s.replace(/&amp;/g, '&').replace(/&#x27;|&#39;/g, "'").rep
   console.log('AVO Advertising site tests');
 
   /* ---------- static content ---------- */
-  await test('every page has one h1, lang, viewport, charset and the preview noindex', async () => {
+  await test('every page has one h1, lang, viewport, charset and no noindex (live)', async () => {
     for (const p of PAGES) {
       const s = html(p);
       eq((s.match(/<h1[\s>]/g) || []).length, 1, p + ' h1 count');
       assert(/<html lang="en(-US)?"/.test(s), p + ' lang');
       assert(/<meta name="viewport"/.test(s) && /<meta charset="utf-8">/i.test(s), p + ' meta');
-      assert(/<meta name="robots" content="noindex/.test(s), p + ' preview noindex');
+      assert(!/<meta name="robots" content="noindex/.test(s), p + ' must not be noindex when live');
     }
   });
 
@@ -102,7 +103,7 @@ const decode = (s) => s.replace(/&amp;/g, '&').replace(/&#x27;|&#39;/g, "'").rep
     for (const p of PAGES) {
       const s = html(p);
       const canon = (s.match(/<link rel="canonical" href="([^"]+)"/) || [])[1];
-      eq(canon, 'https://mnmwebsitesforyou.com' + BASE_PATH + p, p + ' canonical');
+      eq(canon, LIVE_URL + p, p + ' canonical');
       eq((s.match(/<meta property="og:url" content="([^"]+)"/) || [])[1], canon, p + ' og:url');
       for (const tag of ['og:title', 'og:description', 'og:image', 'og:type']) assert(s.includes(`property="${tag}"`), p + ' ' + tag);
       assert(s.includes('name="twitter:card" content="summary_large_image"'), p + ' twitter card');
@@ -151,12 +152,12 @@ const decode = (s) => s.replace(/&amp;/g, '&').replace(/&#x27;|&#39;/g, "'").rep
     }
   });
 
-  await test('sitemap lists all 5 pages and robots.txt blocks crawling during the preview', async () => {
+  await test('sitemap lists all 5 pages and robots.txt allows crawling (live)', async () => {
     const locs = [...fs.readFileSync(path.join(SITE, 'sitemap.xml'), 'utf8').matchAll(/<loc>([^<]+)<\/loc>/g)].map((m) => m[1]);
     eq(locs.length, PAGES.length, 'sitemap URL count');
-    for (const p of PAGES) assert(locs.includes('https://mnmwebsitesforyou.com' + BASE_PATH + p), 'sitemap has ' + p);
+    for (const p of PAGES) assert(locs.includes(LIVE_URL + p), 'sitemap has ' + p);
     const rb = fs.readFileSync(path.join(SITE, 'robots.txt'), 'utf8');
-    assert(/Disallow: \/\s/.test(rb) && /Sitemap: https:\/\/mnmwebsitesforyou\.com\/clients\/avo-advertising\/sitemap\.xml/.test(rb), 'robots preview rules');
+    assert(/Allow: \/\s/.test(rb) && !/Disallow: \/\s/.test(rb) && /Sitemap: https:\/\/avoad\.com\/sitemap\.xml/.test(rb), 'robots live rules');
   });
 
   /* ---------- browser ---------- */
