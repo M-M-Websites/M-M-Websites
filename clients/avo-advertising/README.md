@@ -15,6 +15,12 @@ A five-page site for AVO Advertising: Home, Services, Pricing, About and Contact
 - **Higgsfield reel.** A looping video of the chrome humanoid behind "Where creativity meets technology".
   It plays on tablets and desktops only; phones get the still.
 - **Services.** Four 3D-tilt service cards with glare, each leading to its section on the Services page.
+- **Individual services ("Create More. Spend Smarter.").** One card per service with name, price,
+  description and a "Request this" button that pre-fills the contact form (item, service and message).
+  Shown on Home and Pricing, with price lists in the AI Video and Graphics sections of the Services page.
+  - Single Graphic / Poster: $7.99. 3-Pack Graphic Bundle: $19.99.
+  - Single AI Video (0–30 Seconds): $20. Single AI Video (31–60 Seconds): $35. 3-Video Pack (Any Length): $115.
+  - Prices live in `MENU` in `scripts/build.py`; change them there and rebuild.
 - **Bundles.** Both bundles at the exact prices AVO gave, plus a comparison table and an FAQ.
   - AVO Bundle: $350 annual fee plus $65.00 a month.
   - AVO Signature Bundle: $700 annual fee plus $89.99 a month.

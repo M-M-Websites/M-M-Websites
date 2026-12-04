@@ -12,7 +12,7 @@ import json, os, html
 PREVIEW = False
 SITE_URL = 'https://avoad.com/'
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-LASTMOD = '2026-12-01'
+LASTMOD = '2026-12-04'
 
 B = {
     'name': 'AVO Advertising',
@@ -25,6 +25,25 @@ BUNDLES = [  # key, name, annual, monthly, featured, line
     ('avo', 'AVO Bundle', '350', '65.00', False, 'A strong start for businesses getting their brand in front of more people.'),
     ('signature', 'AVO Signature Bundle', '700', '89.99', True, 'AVO’s signature package, for brands ready to go further.'),
 ]
+PRICE_HEAD = 'Create More. Spend Smarter.'
+PRICE_INTRO = 'AVO Advertising provides flexible digital content solutions designed to help businesses build their brand, attract customers, and strengthen their online presence.'
+MENU = [  # category key, title, icon key, items: (key, name, price shown, price number, description, note)
+    ('graphics', 'Graphic Design & Promotional Posters', 'graphics', [
+        ('graphic-single', 'Single Graphic / Poster', '$7.99', '7.99',
+         'A professionally designed graphic tailored to your brand, business, event, or promotional needs. Perfect for social media posts, advertisements, announcements, and product promotions.', ''),
+        ('graphic-3pack', '3-Pack Graphic Bundle', '$19.99', '19.99',
+         'Three custom-designed graphics created to help your business maintain a consistent and engaging online presence. Ideal for promotions, social media campaigns, announcements, and marketing content.', 'Works out to about $6.66 per graphic'),
+    ]),
+    ('video', 'AI Video Production', 'video', [
+        ('video-30', 'Single AI Video (0–30 Seconds)', '$20', '20.00',
+         'A short-form AI-generated promotional video designed to capture attention and communicate your message. Great for social media advertisements, product highlights, business promotions, and brand awareness.', ''),
+        ('video-60', 'Single AI Video (31–60 Seconds)', '$35', '35.00',
+         'A longer AI-generated video that provides additional time to showcase your products, services, or business story. Ideal for promotional campaigns, advertisements, storytelling, and detailed product or service presentations.', ''),
+        ('video-3pack', '3-Video Pack (Any Length)', '$115', '115.00',
+         'A package featuring three professionally produced AI-generated videos. Choose any video length between 0 and 60 seconds for each video. Perfect for businesses looking to create multiple promotional videos, maintain consistent content, and expand their digital marketing presence.', 'Mix any lengths, up to 60 seconds each'),
+    ]),
+]
+ITEMS = [i for c in MENU for i in c[3]]
 SERVICES = [  # slug, title, short, image, alt, long paragraphs, what-you-get bullets
     ('video', 'AI-powered video production', 'Video that stops the scroll, made faster with AI.', 'studio',
      'A cinema camera in a dark studio with the AVO logo glowing on the wall and an edit on screen.',
@@ -49,6 +68,7 @@ SERVICES = [  # slug, title, short, image, alt, long paragraphs, what-you-get bu
 ]
 FAQ = [
     ('What does AVO do?', 'AVO helps businesses build a brand that gets noticed, builds trust and drives growth, with AI-powered video production, eye-catching graphics, custom promotional content and web application development.'),
+    ('How much is a single graphic or AI video?', 'A single graphic or poster is $7.99, and a 3-pack of graphics is $19.99. A single AI video is $20 for up to 30 seconds or $35 for 31 to 60 seconds, and a 3-video pack of any length is $115.'),
     ('How much do the bundles cost?', 'The AVO Bundle is a $350 annual fee plus $65.00 a month. The AVO Signature Bundle is a $700 annual fee plus $89.99 a month.'),
     ('Which bundle is right for me?', 'Tell AVO about your business and what you want to achieve. AVO will recommend the bundle that fits and confirm exactly what it covers before you start.'),
     ('Where is AVO based?', 'AVO is based in the United States.'),
@@ -94,7 +114,8 @@ def org_ld():
                         'priceSpecification': [
                             {'@type': 'UnitPriceSpecification', 'price': a, 'priceCurrency': 'USD', 'name': 'Annual fee', 'billingDuration': 'P1Y', 'unitCode': 'ANN'},
                             {'@type': 'UnitPriceSpecification', 'price': m, 'priceCurrency': 'USD', 'name': 'Monthly fee', 'billingDuration': 'P1M', 'unitCode': 'MON'}]}
-                       for k, n, a, m, f, l in BUNDLES],
+                       for k, n, a, m, f, l in BUNDLES] + [
+                      {'@type': 'Offer', 'name': it[1], 'price': it[3], 'priceCurrency': 'USD', 'description': it[4], 'url': SITE_URL + 'pricing/#item-' + it[0]} for it in ITEMS],
     }
 
 def crumbs_ld(name, path):
@@ -179,7 +200,7 @@ def footer(p):
     </div>
     <div class="wrap foot__base">
       <p>© <span data-year>2026</span> AVO Advertising. All rights reserved.</p>
-      <p>Website preview by <a href="https://mnmwebsitesforyou.com/">M&amp;M Websites</a>.</p>
+      <p>Website by <a href="https://mnmwebsitesforyou.com/">M&amp;M Websites</a>.</p>
     </div>
   </footer>
 </body>
@@ -211,6 +232,36 @@ def bundle_cards(p, h='h3'):
         </article>''')
     return '\n        '.join(out)
 
+def price_menu(p):
+    cats = []
+    for ck, ct, ic, items in MENU:
+        cards = ''.join(f'''
+            <li class="price tilt reveal" id="item-{k}">
+              <span class="bundle__glare" aria-hidden="true"></span>
+              <h4 class="price__name">{html.escape(n)}</h4>
+              <p class="price__amt">{pr}</p>
+              {f'<p class="price__note">{note}</p>' if note else ''}
+              <p class="price__desc">{html.escape(d)}</p>
+              <a class="btn {'btn--glow' if 'pack' in k else 'btn--line'} btn--wide" href="{p}contact/?item={k}#start">Request this<span class="vh">: {html.escape(n)}, {pr}</span>{ARROW}</a>
+            </li>''' for k, n, pr, num, d, note in items)
+        cats.append(f'''
+        <div class="menu-cat" id="{ck}-prices">
+          <h3 class="menu-cat__title reveal">{icon(ic)}{ct}</h3>
+          <ul class="menu-grid menu-grid--{len(items)}">{cards}
+          </ul>
+        </div>''')
+    return f'''
+    <section class="section section--menu" id="prices" aria-labelledby="prices-title">
+      <div class="wrap">
+        <div class="head head--center reveal">
+          <p class="kicker">Individual services</p>
+          <h2 id="prices-title">{PRICE_HEAD}</h2>
+          <p>{PRICE_INTRO}</p>
+        </div>{''.join(cats)}
+        <p class="menu__more reveal">Want something bigger, like a campaign or a website? <a class="link" href="{p}contact/">Tell AVO about it{ARROW}</a></p>
+      </div>
+    </section>'''
+
 def faq_block(items):
     qs = ''.join(f'<details class="qa"><summary>{html.escape(q)}</summary><div class="qa__body"><p>{html.escape(a)}</p></div></details>' for q, a in items)
     return f'''
@@ -223,6 +274,7 @@ def faq_block(items):
 
 def form(p):
     svc_opts = ''.join(f'<label class="chip"><input type="checkbox" name="services" value="{s[1]}"><span>{s[1]}</span></label>' for s in SERVICES)
+    item_opts = ''.join(f'<optgroup label="{ct}">' + ''.join(f'<option value="{n} ({pr})" data-key="{k}">{n} · {pr}</option>' for k, n, pr, num, d, note in items) + '</optgroup>' for ck, ct, ic, items in MENU)
     bun_opts = ''.join(f'<option value="{n}" data-key="{k}">{n} (${m}/mo + ${a}/yr)</option>' for k, n, a, m, f, l in BUNDLES)
     return f'''
         <form class="qform" id="start-form" method="post" novalidate aria-labelledby="start-title">
@@ -245,6 +297,8 @@ def form(p):
           <fieldset class="field chips"><legend>What can AVO help with? <span class="opt">(pick any)</span></legend><div class="chips__grid">{svc_opts}</div></fieldset>
           <div class="field"><label for="f-bundle">Bundle <span class="opt">(optional)</span></label>
             <select id="f-bundle" name="bundle"><option value="">Not sure yet</option>{bun_opts}</select></div>
+          <div class="field"><label for="f-item">Individual service <span class="opt">(optional)</span></label>
+            <select id="f-item" name="order"><option value="">None</option>{item_opts}</select></div>
           <div class="field"><label for="f-msg">Tell AVO about your project <span class="req" aria-hidden="true">*</span></label>
             <textarea id="f-msg" name="message" rows="5" required aria-describedby="f-msg-err" placeholder="What does your business do, and what would you like to create?"></textarea><p class="err" id="f-msg-err" hidden></p></div>
           <label class="consent"><input type="checkbox" name="consent" id="f-consent" value="Yes" required aria-describedby="f-consent-err"><span>It’s OK for AVO to email me about this request. <span class="req" aria-hidden="true">*</span></span></label>
@@ -331,6 +385,8 @@ def home():
       </div>
     </section>
 
+{price_menu(p)}
+
     <section class="section section--steps" aria-labelledby="steps-title">
       <div class="wrap">
         <div class="head reveal">
@@ -348,8 +404,8 @@ def home():
     <section class="section section--bundles" id="bundles" aria-labelledby="bundles-title">
       <div class="wrap">
         <div class="head head--center reveal">
-          <p class="kicker">Bundles</p>
-          <h2 id="bundles-title">Two simple ways to grow with AVO</h2>
+          <p class="kicker">Monthly bundles</p>
+          <h2 id="bundles-title">Or grow with a bundle</h2>
           <p>Each bundle is an annual fee plus a monthly fee. Tell AVO what you need and it will confirm exactly what your bundle covers.</p>
         </div>
         <div class="bundles">
@@ -373,6 +429,12 @@ def home():
 ''' + cta_band(p) + '\n' + footer(p)
     write('index.html', s)
 
+def mini_prices(slug):
+    cat = next((c for c in MENU if c[0] == slug), None)
+    if not cat: return ''
+    rows = ''.join(f'<li><span>{html.escape(n)}</span><strong>{pr}</strong></li>' for k, n, pr, num, d, note in cat[3])
+    return f'<div class="mini"><p class="mini__h">Pricing</p><ul class="mini__list">{rows}</ul><a class="link" href="../pricing/#{slug}-prices">See details and request{ARROW}</a></div>'
+
 def services():
     p = '../'
     blocks = '\n'.join(f'''
@@ -384,7 +446,8 @@ def services():
           <h2 id="{s[0]}-title">{s[1]}</h2>
           {''.join(f"<p>{x}</p>" for x in s[5])}
           <ul class="ticks">{''.join(f"<li>{CHECK_I}{x}</li>" for x in s[6])}</ul>
-          <a class="btn btn--line" href="../contact/?service={s[0]}#start">Ask about {s[1].lower()}{ARROW}</a>
+          {mini_prices(s[0])}
+          <a class="btn btn--line" href="../contact/?service={s[0]}#start">Ask about {s[1].lower().replace('ai-', 'AI-')}{ARROW}</a>
         </div>
       </div>
     </section>''' for i, s in enumerate(SERVICES))
@@ -408,21 +471,27 @@ def pricing():
     p = '../'
     rows = [('Annual fee', '$350', '$700'), ('Monthly fee', '$65.00', '$89.99')]
     table = ''.join(f'<tr><th scope="row">{a}</th><td>{b}</td><td>{c}</td></tr>' for a, b, c in rows)
-    s = head(p, 'pricing/', 'Bundles & Pricing | AVO Advertising',
-             'Compare AVO bundles: the AVO Bundle at $350 a year plus $65.00 a month, and the AVO Signature Bundle at $700 a year plus $89.99 a month.',
-             [org_ld(), crumbs_ld('Bundles and pricing', 'pricing/'), faq_ld(FAQ)]) + header(p, 'pricing/') + f'''
+    s = head(p, 'pricing/', 'Pricing | Graphics, AI Videos & Bundles | AVO Advertising',
+             'AVO Advertising pricing: graphics from $7.99, AI videos from $20, and monthly bundles from $65.00 a month plus an annual fee.',
+             [org_ld(), crumbs_ld('Pricing', 'pricing/'), faq_ld(FAQ)]) + header(p, 'pricing/') + f'''
     <section class="phero" aria-labelledby="page-title">
       <div class="phero__orbit" aria-hidden="true"><span></span><span></span></div>
       <div class="wrap phero__in">
         <nav class="crumbs" aria-label="Breadcrumb"><a href="../">Home</a><span aria-hidden="true">/</span><span aria-current="page">Pricing</span></nav>
-        <h1 id="page-title">Bundles and pricing</h1>
-        <p class="phero__sub">Two bundles, each an annual fee plus a monthly fee. No guesswork about what you’ll pay.</p>
+        <h1 id="page-title">Pricing</h1>
+        <p class="phero__sub">Order a single graphic or AI video, or grow with a monthly bundle. Every price is right here.</p>
+        <ul class="jump"><li><a href="#graphics-prices">{icon('graphics')}Graphics</a></li><li><a href="#video-prices">{icon('video')}AI videos</a></li><li><a href="#bundles">{icon('promo')}Monthly bundles</a></li></ul>
       </div>
     </section>
+{price_menu(p)}
 
-    <section class="section section--bundles" aria-labelledby="b-title">
+    <section class="section section--bundles" id="bundles" aria-labelledby="b-title">
       <div class="wrap">
-        <h2 id="b-title" class="vh">Choose a bundle</h2>
+        <div class="head head--center reveal">
+          <p class="kicker">Monthly bundles</p>
+          <h2 id="b-title">Grow with a bundle</h2>
+          <p>Each bundle is an annual fee plus a monthly fee. Tell AVO what you need and it will confirm exactly what your bundle covers.</p>
+        </div>
         <div class="bundles">
         {bundle_cards(p)}
         </div>
@@ -436,7 +505,7 @@ def pricing():
         </div>
       </div>
     </section>
-''' + faq_block(FAQ) + cta_band(p, 'Pick a bundle, or ask first', 'Not sure which bundle fits? Send a quick message and AVO will help you choose.') + '\n' + footer(p)
+''' + faq_block(FAQ) + cta_band(p, 'Not sure what to pick?', 'Send a quick message and AVO will help you choose the right service or bundle.') + '\n' + footer(p)
     write('pricing/index.html', s)
 
 def about():
@@ -488,7 +557,7 @@ def about():
 def contact():
     p = '../'
     s = head(p, 'contact/', 'Contact AVO | Start Your Project',
-             'Tell AVO about your business and project. Ask about AI video, graphics, promotional content, web apps or a bundle, or email avoadvertisement@yahoo.com.',
+             'Tell AVO about your business and project. Order a graphic or AI video, ask about a bundle or a project, or email avoadvertisement@yahoo.com.',
              [org_ld(), crumbs_ld('Contact', 'contact/')]) + header(p, 'contact/') + f'''
     <section class="phero phero--short" aria-labelledby="page-title">
       <div class="phero__orbit" aria-hidden="true"><span></span><span></span></div>
@@ -509,6 +578,8 @@ def contact():
             <li><span class="ways__i">{PIN_I}</span><span><strong>Based in</strong>United States</span></li>
           </ul>
           <div class="contact__bundles">
+            <p class="contact__h">Individual services</p>
+            <ul>{''.join(f'<li><span>{n}</span><span>{pr}</span></li>' for k, n, pr, num, d, note in ITEMS)}</ul>
             <p class="contact__h">Bundles</p>
             <ul>{''.join(f'<li><span>{n}</span><span>${m}/mo + ${a}/yr</span></li>' for k, n, a, m, f, l in BUNDLES)}</ul>
           </div>
@@ -546,6 +617,7 @@ def seo_files():
         rb = f'User-agent: *\nAllow: /\n\nSitemap: {SITE_URL}sitemap.xml\n'
     write('robots.txt', rb)
     svc = '\n'.join(f'- {s[1]}: {SITE_URL}services/#{s[0]}' for s in SERVICES)
+    items = '\n'.join(f'- {n}: {pr}. {d}' for k, n, pr, num, d, note in ITEMS)
     bun = '\n'.join(f'- {n}: ${a} annual fee plus ${m} a month' for k, n, a, m, f, l in BUNDLES)
     write('llms.txt', f'''# AVO Advertising
 
@@ -553,6 +625,9 @@ def seo_files():
 
 ## Services
 {svc}
+
+## Individual services
+{items}
 
 ## Bundles
 {bun}

@@ -8,6 +8,13 @@
 - Custom promotional content: https://avoad.com/services/#promo
 - Web application development: https://avoad.com/services/#web
 
+## Individual services
+- Single Graphic / Poster: $7.99. A professionally designed graphic tailored to your brand, business, event, or promotional needs. Perfect for social media posts, advertisements, announcements, and product promotions.
+- 3-Pack Graphic Bundle: $19.99. Three custom-designed graphics created to help your business maintain a consistent and engaging online presence. Ideal for promotions, social media campaigns, announcements, and marketing content.
+- Single AI Video (0–30 Seconds): $20. A short-form AI-generated promotional video designed to capture attention and communicate your message. Great for social media advertisements, product highlights, business promotions, and brand awareness.
+- Single AI Video (31–60 Seconds): $35. A longer AI-generated video that provides additional time to showcase your products, services, or business story. Ideal for promotional campaigns, advertisements, storytelling, and detailed product or service presentations.
+- 3-Video Pack (Any Length): $115. A package featuring three professionally produced AI-generated videos. Choose any video length between 0 and 60 seconds for each video. Perfect for businesses looking to create multiple promotional videos, maintain consistent content, and expand their digital marketing presence.
+
 ## Bundles
 - AVO Bundle: $350 annual fee plus $65.00 a month
 - AVO Signature Bundle: $700 annual fee plus $89.99 a month

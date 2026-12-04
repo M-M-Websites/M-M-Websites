@@ -103,6 +103,14 @@
   var svcMap = { video: 'AI-powered video production', graphics: 'Eye-catching graphics', promo: 'Custom promotional content', web: 'Web application development' };
   var svcKey = params.get('service');
   if (svcKey && svcMap[svcKey]) { var cb = $('input[name="services"][value="' + svcMap[svcKey] + '"]', form); if (cb) cb.checked = true; }
+  // a price card's "Request this" button: pick the item, tick its service and start the message
+  var itemKey = params.get('item');
+  var itemOpt = itemKey && $('#f-item option[data-key="' + itemKey + '"]');
+  if (itemOpt) {
+    itemOpt.selected = true;
+    var chip = $('input[name="services"][value="' + svcMap[/^video/.test(itemKey) ? 'video' : 'graphics'] + '"]', form); if (chip) chip.checked = true;
+    var msg = $('#f-msg'); if (!msg.value) msg.value = 'I’d like to order: ' + itemOpt.value + '.\n\nAbout my business: ';
+  }
 
   var rules = {
     name: function (v) { return v.trim().length >= 2 ? '' : 'Enter your name so AVO knows who to reply to.'; },
@@ -151,7 +159,7 @@
     $('#sent-name').textContent = name ? ', ' + name.split(/\s+/)[0] : '';
     if (demo) {
       var rows = [['Name', fd.get('name')], ['Email', fd.get('email')], ['Business', fd.get('business') || '(not given)'], ['Website', fd.get('website') || '(not given)'],
-        ['Services', fd.getAll('services').join(', ') || '(not chosen)'], ['Bundle', fd.get('bundle') || 'Not sure yet'], ['Project', fd.get('message')], ['OK to email', 'Yes']];
+        ['Services', fd.getAll('services').join(', ') || '(not chosen)'], ['Order', fd.get('order') || '(none)'], ['Bundle', fd.get('bundle') || 'Not sure yet'], ['Project', fd.get('message')], ['OK to email', 'Yes']];
       var box = $('#inbox'); box.innerHTML = '';
       var h = document.createElement('p'); h.className = 'inbox__head';
       var s1 = document.createElement('strong'); s1.textContent = 'New project request'; h.append(s1, document.createTextNode(' · to avoadvertisement@yahoo.com'));

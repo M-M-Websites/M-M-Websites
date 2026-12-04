@@ -119,8 +119,8 @@ const decode = (s) => s.replace(/&amp;/g, '&').replace(/&#x27;|&#39;/g, "'").rep
       const biz = blocks.find((b) => b['@type'] === 'ProfessionalService');
       assert(biz, p + ' business block');
       eq(biz.email, EMAIL, 'email'); eq(biz.address.addressCountry, 'US', 'country');
-      const offers = biz.makesOffer.map((o) => o.name + ' ' + o.priceSpecification.map((x) => x.price).join('/'));
-      assert(offers.includes('AVO Bundle 350/65.00') && offers.includes('AVO Signature Bundle 700/89.99'), 'offers ' + offers);
+      const offers = biz.makesOffer.map((o) => o.name + ' ' + (o.priceSpecification ? o.priceSpecification.map((x) => x.price).join('/') : o.price));
+      for (const o of ['AVO Bundle 350/65.00', 'AVO Signature Bundle 700/89.99', 'Single Graphic / Poster 7.99', '3-Pack Graphic Bundle 19.99', 'Single AI Video (0–30 Seconds) 20.00', 'Single AI Video (31–60 Seconds) 35.00', '3-Video Pack (Any Length) 115.00']) assert(offers.includes(o), 'offer ' + o + ' in ' + offers);
     }
   });
 
@@ -137,10 +137,10 @@ const decode = (s) => s.replace(/&amp;/g, '&').replace(/&#x27;|&#39;/g, "'").rep
     for (const p of PAGES) {
       const text = decode(html(p).replace(/<script[\s\S]*?<\/script>/g, '').replace(/<[^>]+>/g, ' '));
       const money = text.match(/\$\s?[\d,.]+/g) || [];
-      assert(money.every((m) => ['$350', '$700', '$65.00', '$89.99'].includes(m.replace(/\s/g, '').replace(/\.$/, ''))), p + ' unexpected price: ' + money);
+      assert(money.every((m) => ['$350', '$700', '$65.00', '$89.99', '$7.99', '$19.99', '$20', '$35', '$115', '$6.66'].includes(m.replace(/\s/g, '').replace(/[.,]+$/, ''))), p + ' unexpected price: ' + money);
     }
     const pr = decode(html('pricing/').replace(/<[^>]+>/g, ' ')).replace(/\s+/g, ' ');
-    for (const s of ['AVO Bundle', 'AVO Signature Bundle', '$350', '$65.00', '$700', '$89.99']) assert(pr.includes(s), 'pricing shows ' + s);
+    for (const s of ['AVO Bundle', 'AVO Signature Bundle', '$350', '$65.00', '$700', '$89.99', 'Create More. Spend Smarter.', 'Single Graphic / Poster $7.99', '3-Pack Graphic Bundle $19.99', 'Single AI Video (0–30 Seconds) $20', 'Single AI Video (31–60 Seconds) $35', '3-Video Pack (Any Length) $115']) assert(pr.includes(s), 'pricing shows ' + s);
   });
 
   await test('no invented claims: testimonials, ratings, client counts, years, awards, guarantees, phone numbers', async () => {
@@ -406,10 +406,42 @@ const decode = (s) => s.replace(/&amp;/g, '&').replace(/&#x27;|&#39;/g, "'").rep
 
   await test('FAQ answers open and close', async () => {
     const { ctx, page } = await open('pricing/');
-    const q = page.locator('.qa').nth(1);
+    const q = page.locator('.qa').nth(2);
     await q.locator('summary').click(); assert(await q.locator('.qa__body').isVisible(), 'opens');
     assert(/\$350 annual fee plus \$65\.00 a month/.test(await q.locator('.qa__body').innerText()), 'price answer');
     await q.locator('summary').click(); assert(!(await q.evaluate((d) => d.open)), 'closes');
+    await ctx.close();
+  });
+
+  await test('every individual service has its own card (name, price, description, request button) on home and pricing', async () => {
+    const want = [['graphic-single', 'Single Graphic / Poster', '$7.99'], ['graphic-3pack', '3-Pack Graphic Bundle', '$19.99'], ['video-30', 'Single AI Video (0–30 Seconds)', '$20'], ['video-60', 'Single AI Video (31–60 Seconds)', '$35'], ['video-3pack', '3-Video Pack (Any Length)', '$115']];
+    for (const p of ['', 'pricing/']) {
+      const { ctx, page } = await open(p, { reduced: true });
+      eq(await page.locator('#prices-title').innerText(), 'Create More. Spend Smarter.', p + ' heading');
+      for (const [k, n, pr] of want) {
+        const card = page.locator('#item-' + k);
+        eq(await card.locator('.price__name').innerText(), n, k + ' name');
+        eq(await card.locator('.price__amt').innerText(), pr, k + ' price');
+        assert((await card.locator('.price__desc').innerText()).length > 60, k + ' description');
+        const a = card.locator('a.btn');
+        assert(/contact\/\?item=/.test(await a.getAttribute('href')), k + ' request link');
+        assert((await a.innerText()).trim().startsWith('Request this'), k + ' button text');
+      }
+      await ctx.close();
+    }
+  });
+
+  await test('a price card’s request button pre-fills the item, service and message in the form', async () => {
+    const { ctx, page } = await open('pricing/', { reduced: true });
+    await page.click('#item-video-60 a.btn'); await page.waitForURL(/contact\/\?item=video-60/);
+    eq(await page.inputValue('#f-item'), 'Single AI Video (31–60 Seconds) ($35)', 'item preselected');
+    assert(await page.locator('input[name="services"][value="AI-powered video production"]').isChecked(), 'video service ticked');
+    assert((await page.inputValue('#f-msg')).includes('Single AI Video (31–60 Seconds) ($35)'), 'message started');
+    await page.fill('#f-name', 'Sam Rivera'); await page.fill('#f-email', 'sam@example.com'); await page.check('#f-consent', { force: true });
+    await page.click('#f-submit'); await page.waitForSelector('#f-sent:not([hidden])');
+    assert((await page.textContent('#inbox')).includes('Single AI Video (31–60 Seconds) ($35)'), 'order in the request');
+    await page.goto(URL0 + 'services/'); await page.click('#graphics .mini a'); await page.waitForURL(/pricing\/#graphics-prices/);
+    eq((await page.locator('#graphics .mini, #graphics-prices').count()) > 0, true, 'services link to the price cards');
     await ctx.close();
   });
 
