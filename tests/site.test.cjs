@@ -506,15 +506,29 @@ async function launch() {
   });
 
   /* 12. Fallbacks */
-  await test('fallback: with JavaScript off everything shows and the form is honestly disabled', async () => {
+  await test('fallback: with JavaScript off everything shows and the form still sends, straight to FormSubmit', async () => {
     const { ctx, page } = await openPage(browser, base, { opts: { javaScriptEnabled: false, viewport: { width: 1024, height: 768 } } });
     eq(await page.evaluate(() => document.documentElement.className), 'no-js', 'html class');
     const hidden = await page.$$eval('.rise, .reveal, .proof__notes li', (n) => n.filter((x) => getComputedStyle(x).opacity !== '1').length);
     eq(hidden, 0, 'content hidden without JS');
     assert(await page.locator('#nav-list').isVisible(), 'nav visible');
-    assert(await page.locator('#f-submit').isDisabled(), 'submit disabled without JS');
-    assert(/needs JavaScript/i.test(await page.locator('.formcard').innerText()), 'noscript explanation');
+    assert(await page.locator('#f-submit').isEnabled(), 'submit works without JS');
+    eq(await page.locator('#project-form').getAttribute('action'), 'https://formsubmit.co/mnmwebsitesforyou@gmail.com', 'no-JS form posts to FormSubmit');
+    eq(await page.locator('input[name="_next"]').getAttribute('value'), SITE + 'thanks/', 'no-JS form returns to the thank-you page');
+    eq(await page.locator('input[name="_captcha"]').getAttribute('value'), 'false', 'no captcha page (it needs JavaScript)');
+    assert(/sends the plain way/i.test(await page.locator('.formcard').innerText()), 'noscript explanation');
     await ctx.close();
+    // a real no-JS submission: the browser posts the form itself; FormSubmit (mocked) redirects to /thanks/
+    const nojs = await openPage(browser, base, { opts: { javaScriptEnabled: false, viewport: { width: 390, height: 844 } }, mock: (r) => r.fulfill({ status: 303, headers: { location: base + '/thanks/' } }) });
+    await nojs.page.fill('#f-name', 'Jordan Rivers'); await nojs.page.fill('#f-business', 'Rivers Plumbing'); await nojs.page.fill('#f-email', 'jordan@example.com');
+    await nojs.page.locator('input[name="needs"][value="A new website"]').check({ force: true });
+    await Promise.all([nojs.page.waitForURL(/\/thanks\/$/), nojs.page.click('#f-submit')]);
+    eq(nojs.formRequests.length, 1, 'one native post');
+    eq(nojs.formRequests[0].url, 'https://formsubmit.co/mnmwebsitesforyou@gmail.com', 'native endpoint');
+    const nb = nojs.formRequests[0].body;
+    eq(nb.name, 'Jordan Rivers', 'name posted'); eq(nb.email, 'jordan@example.com', 'email posted'); eq(nb._honey, '', 'honeypot empty');
+    assert(/Thanks/.test(await nojs.page.locator('h1').innerText()), 'lands on the thank-you page');
+    await nojs.ctx.close();
     const small = await openPage(browser, base, { opts: { javaScriptEnabled: false, viewport: { width: 320, height: 640 } } });
     eq(await small.page.evaluate(() => document.documentElement.scrollWidth - innerWidth), 0, 'no overflow at 320px without JS');
     assert(await small.page.locator('#nav-list a[href="#faq"]').isVisible(), 'all nav links reachable without JS on phones');
@@ -792,22 +806,134 @@ async function launch() {
     eq(await page.locator('meta[name="robots"]').getAttribute('content'), 'noindex', 'noindex');
     const broken = await page.evaluate(() => [...document.styleSheets].length);
     assert(broken >= 1, 'stylesheet loaded on a nested path');
+    const popular = await page.$$eval('.lost__links a', (as) => as.map((a) => a.getAttribute('href')));
+    for (const h of ['/#pricing', '/work/legendary-detailing/', '/#seo', '/#faq', PORTAL_LINK]) assert(popular.includes(h), `404 links to ${h}`);
+    for (const h of popular.filter((x) => x.startsWith('/'))) eq((await page.request.get(base + h.split('#')[0])).status(), 200, `404 link ${h} loads`);
+    await axe(page, '404');
     await page.click('text=Go to the home page');
     await page.waitForLoadState('networkidle');
     assert(/Hand-built websites/.test(await page.locator('h1').innerText()), 'home link works');
     await ctx.close();
   });
 
+  await test('thank-you page: noindex, says what happens next, links home, readable on phones', async () => {
+    for (const opts of [{ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true }, { viewport: { width: 1440, height: 900 } }]) {
+      const { ctx, page, problems, response } = await openPage(browser, base, { opts, route: '/thanks/' });
+      eq(response.status(), 200, 'status');
+      eq(await page.locator('meta[name="robots"]').getAttribute('content'), 'noindex', 'noindex');
+      eq(await page.locator('h1').count(), 1, 'one h1');
+      assert(/mnmwebsitesforyou@gmail\.com/.test(await page.locator('main').innerText()), 'says where the reply comes from');
+      eq(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), 0, 'no overflow');
+      for (const h of await page.$$eval('main a', (as) => as.map((a) => a.getAttribute('href')))) eq((await page.request.get(base + h.split('#')[0])).status(), 200, `link ${h}`);
+      await axe(page, 'thanks');
+      eq(problems.length, 0, `errors: ${problems.join('; ')}`);
+      await ctx.close();
+    }
+    const sm = fs.readFileSync(path.join(ROOT, 'sitemap.xml'), 'utf8');
+    assert(!sm.includes('/thanks/'), 'thank-you page stays out of the sitemap');
+  });
+
+  await test('form helpers: a typed draft survives a reload, can be cleared, and is gone after sending', async () => {
+    const mock = (r) => r.fulfill({ status: 200, contentType: 'application/json', body: '{"success":"true"}' });
+    const { ctx, page, problems } = await openPage(browser, base, { mock });
+    assert(!(await page.locator('#form-restored').isVisible()), 'no note on a fresh visit');
+    await page.fill('#f-name', 'Jordan Rivers'); await page.fill('#f-business', 'Rivers Plumbing');
+    await page.locator('input[name="needs"][value="A redesign of my current site"]').check();
+    await page.locator('input[name="timeline"][value="Within a month"]').check();
+    await page.fill('#f-message', 'Draft text');
+    await page.reload({ waitUntil: 'networkidle' });
+    eq(await page.inputValue('#f-name'), 'Jordan Rivers', 'name kept'); eq(await page.inputValue('#f-business'), 'Rivers Plumbing', 'business kept');
+    eq(await page.inputValue('#f-message'), 'Draft text', 'message kept');
+    assert(await page.locator('input[name="needs"][value="A redesign of my current site"]').isChecked(), 'needs kept');
+    assert(await page.locator('input[name="timeline"][value="Within a month"]').isChecked(), 'timeline kept');
+    assert(await page.locator('#form-restored').isVisible(), 'says the draft was kept');
+    await axe(page, 'restored draft');
+    await page.click('#form-clear');
+    eq(await page.inputValue('#f-name'), '', 'cleared'); assert(!(await page.locator('#form-restored').isVisible()), 'note hidden after clearing');
+    eq(await page.evaluate(() => sessionStorage.getItem('mm-project-draft')), null, 'storage cleared');
+    await fillValid(page);
+    await page.click('#f-submit');
+    await page.locator('#form-done').waitFor({ state: 'visible' });
+    eq(await page.evaluate(() => sessionStorage.getItem('mm-project-draft')), null, 'draft removed once sent');
+    const next = await page.$$eval('.done__next a', (as) => as.map((a) => a.getAttribute('href')));
+    assert(next.includes('#pricing') && next.includes('work/legendary-detailing/'), 'next steps after sending: ' + next);
+    assert(/mnmwebsitesforyou@gmail\.com/.test(await page.locator('#form-done').innerText()), 'says where the reply comes from');
+    eq(problems.length, 0, `errors: ${problems.join('; ')}`);
+    await ctx.close();
+  });
+
+  await test('form helpers: email typo hint offers a one-tap fix and stays quiet for normal addresses', async () => {
+    const { ctx, page, problems } = await openPage(browser, base);
+    await page.fill('#f-email', 'jordan@gmial.com'); await page.locator('#f-email').blur();
+    assert(await page.locator('#f-email-hint').isVisible(), 'hint shown');
+    assert(/Did you mean jordan@gmail\.com\?/.test(await page.locator('#f-email-hint').innerText()), 'suggestion text');
+    await axe(page, 'email hint');
+    await page.click('#f-email-hint button');
+    eq(await page.inputValue('#f-email'), 'jordan@gmail.com', 'fix applied');
+    assert(!(await page.locator('#f-email-hint').isVisible()), 'hint gone after fixing');
+    for (const ok of ['jordan@gmail.com', 'owner@riversplumbing.com', 'a@yahoo.com']) {
+      await page.fill('#f-email', ok); await page.locator('#f-email').blur();
+      assert(!(await page.locator('#f-email-hint').isVisible()), `no hint for ${ok}`);
+    }
+    eq(problems.length, 0, `errors: ${problems.join('; ')}`);
+    await ctx.close();
+  });
+
+  await test('faq deep links open the right answer; other pages prefetch on hover', async () => {
+    const { ctx, page, problems } = await openPage(browser, base, { route: '/#faq-own', opts: { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true } });
+    eq(await page.locator('.qa[open]').count(), 1, 'one answer open');
+    eq(await page.locator('#faq-own').evaluate((d) => d.open), true, 'the linked answer is open');
+    await page.waitForFunction(() => { const t = document.getElementById('faq-own').getBoundingClientRect().top; return t >= 0 && t < innerHeight * 0.6; }, null, { timeout: 5000 });
+    await page.evaluate(() => { location.hash = 'faq-stop'; });
+    await page.waitForFunction(() => document.getElementById('faq-stop').open);
+    const ids = await page.$$eval('.qa', (q) => q.map((d) => d.id));
+    eq(new Set(ids).size, 12, 'every question has its own id');
+    assert(ids.every((i) => /^faq-[a-z-]+$/.test(i)), 'ids are faq-*');
+    await ctx.close();
+    const d = await openPage(browser, base, { opts: { viewport: { width: 1440, height: 900 } } });
+    await d.page.locator('a[href="work/legendary-detailing/"]').first().scrollIntoViewIfNeeded();
+    await d.page.locator('a[href="work/legendary-detailing/"]').first().hover();
+    await d.page.waitForFunction(() => !!document.querySelector('link[rel="prefetch"][href$="/work/legendary-detailing/"]'));
+    eq(await d.page.locator('link[rel="prefetch"]').count(), 1, 'one prefetch, no duplicates');
+    await d.page.locator('a[href="#pricing"]').first().hover();
+    eq(await d.page.locator('link[rel="prefetch"]').count(), 1, 'in-page anchors are not prefetched');
+    eq(d.problems.length + problems.length, 0, `errors: ${d.problems.concat(problems).join('; ')}`);
+    await d.ctx.close();
+  });
+
+  await test('forced colors (Windows High Contrast): chosen chips and FAQ icons stay visible', async () => {
+    const { ctx, page } = await openPage(browser, base, { opts: { viewport: { width: 1024, height: 768 }, forcedColors: 'active' } });
+    const chip = page.locator('input[name="needs"][value="A new website"]');
+    const before = await chip.evaluate((i) => getComputedStyle(i.nextElementSibling).backgroundColor);
+    await chip.check({ force: true });
+    await page.waitForTimeout(600); // let the colour transition finish
+    const after = await chip.evaluate((i) => getComputedStyle(i.nextElementSibling).backgroundColor);
+    assert(before !== after, `checked chip looks different in forced colors (${before} vs ${after})`);
+    eq(await page.locator('.qa summary').first().evaluate((s) => getComputedStyle(s, '::after').content), '"+"', 'FAQ icon is a real glyph in forced colors');
+    await ctx.close();
+  });
+
+  await test('security.txt: contact, a future expiry and the canonical address', async () => {
+    const body = fs.readFileSync(path.join(ROOT, '.well-known/security.txt'), 'utf8');
+    assert(/^Contact: mailto:mnmwebsitesforyou@gmail\.com$/m.test(body), 'contact');
+    const exp = (body.match(/^Expires: (.+)$/m) || [])[1];
+    assert(exp && new Date(exp) > new Date() && new Date(exp) - new Date() < 366 * 864e5, 'expires within the next year');
+    assert(body.includes(`Canonical: ${SITE}.well-known/security.txt`), 'canonical');
+    const r = await (await browser.newContext()).request.get(base + '/.well-known/security.txt');
+    eq(r.status(), 200, 'served');
+    assert(!fs.readFileSync(path.join(ROOT, '.assetsignore'), 'utf8').split('\n').some((l) => /well-known/.test(l)), 'not excluded from the deploy');
+  });
+
   /* 15. Domain script */
   await test('scripts/set-domain.sh rewrites every absolute URL', async () => {
     const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'mm-domain-'));
-    for (const f of ['index.html', '404.html', 'sitemap.xml', 'robots.txt', 'scripts/set-domain.sh', 'work/legendary-detailing/index.html']) {
+    for (const f of ['index.html', '404.html', 'sitemap.xml', 'robots.txt', 'llms.txt', '.well-known/security.txt', 'thanks/index.html', 'scripts/set-domain.sh', 'work/legendary-detailing/index.html']) {
       fs.mkdirSync(path.dirname(path.join(tmp, f)), { recursive: true });
       fs.copyFileSync(path.join(ROOT, f), path.join(tmp, f));
     }
     execFileSync('bash', [path.join(tmp, 'scripts/set-domain.sh'), 'https://Example-Studio.com/'], { encoding: 'utf8' });
     const old = SITE.replace(/\/$/, '');
-    for (const f of ['index.html', 'sitemap.xml', 'robots.txt', 'work/legendary-detailing/index.html']) {
+    for (const f of ['index.html', 'sitemap.xml', 'robots.txt', 'llms.txt', '.well-known/security.txt', 'thanks/index.html', 'work/legendary-detailing/index.html']) {
       const body = fs.readFileSync(path.join(tmp, f), 'utf8');
       assert(!body.includes(old), `${f} still has ${old}`);
       assert(body.includes('https://example-studio.com/'), `${f} has the new domain`);
