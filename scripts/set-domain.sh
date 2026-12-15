@@ -2,7 +2,7 @@
 # Point every absolute URL on the site at the real domain.
 # Usage (from the repository folder):   bash scripts/set-domain.sh yourdomain.com
 # Rewrites canonical, Open Graph and structured-data URLs in every page, plus
-# sitemap.xml and robots.txt, refreshes the sitemap dates and writes CNAME.
+# sitemap.xml, robots.txt, llms.txt and .well-known/security.txt, refreshes the sitemap dates and writes CNAME.
 # Works on macOS, Linux and Git Bash for Windows. Safe to run more than once.
 set -euo pipefail
 
@@ -26,7 +26,9 @@ if [ -z "$OLD" ]; then echo "Could not find the current site URL in index.html" 
 if [ "$OLD" = "$NEW" ]; then echo "The site already points to $NEW"; exit 0; fi
 
 FILES=$(find . -name '*.html' -not -path './tests/*' -not -path './node_modules/*' | sort)
-for f in $FILES sitemap.xml robots.txt; do
+EXTRA=""
+for x in llms.txt .well-known/security.txt; do if [ -f "$x" ]; then EXTRA="$EXTRA $x"; fi; done
+for f in $FILES sitemap.xml robots.txt $EXTRA; do
   OLD="$OLD" NEW="$NEW" perl -pi -e 's/\Q$ENV{OLD}\E/$ENV{NEW}/g' "$f"
 done
 
@@ -37,4 +39,4 @@ perl -pi -e "s#<lastmod>[^<]*</lastmod>#<lastmod>$TODAY</lastmod>#g" sitemap.xml
 printf '%s\n' "$DOMAIN" > CNAME
 
 echo "Done. The site now points to $NEW (was $OLD)"
-echo "Changed:" $FILES sitemap.xml robots.txt CNAME
+echo "Changed:" $FILES sitemap.xml robots.txt $EXTRA CNAME
