@@ -4,7 +4,7 @@ The studio website for **M&M Websites**, a small web design studio that designs 
 
 - **Stack:** hand-written HTML, CSS and vanilla JavaScript. No framework, no build step. Live as a Cloudflare Worker with Static Assets (`mnm-websites`). Wrangler can deploy it; Netlify still works as an alternative.
 - **Pages:** home (`index.html`), the Legendary Detailing case study (`work/legendary-detailing/`), the Terms of Service (`terms/`), Privacy Policy (`privacy/`) and Refund and Cancellation Policy (`refunds/`) pages, and a branded `404.html`.
-- **Quality:** 35-test Playwright + axe-core suite, all passing. Lighthouse 100 for Accessibility, Best Practices and SEO on every page, mobile and desktop (see *Testing*).
+- **Quality:** 41-test Playwright + axe-core suite, all passing. Lighthouse 100 for Accessibility, Best Practices and SEO on every page, mobile and desktop (see *Testing*).
 
 ---
 
@@ -93,8 +93,8 @@ One-time setup already done:
    ```bash
    bash scripts/set-domain.sh yourdomain.com
    ```
-   This rewrites every absolute URL (canonical, Open Graph, structured data) in every page, plus `sitemap.xml` and `robots.txt`, refreshes the sitemap dates and writes `CNAME`. Safe to run again. Commit and push. Then redeploy the Worker.
-4. **Connect the form.** `formEmail` is already set to `mnmwebsitesforyou@gmail.com`. After a deploy, submit one real test request on the live site. FormSubmit emails that inbox an *Activate Form* link: click it once. Mark the first FormSubmit email *Not spam*. Optional: after activation FormSubmit offers a random alias; put that in `formEmail` instead to keep the address away from spam bots.
+   This rewrites every absolute URL (canonical, Open Graph, structured data, the form's no-JavaScript return address) in every page, plus `sitemap.xml`, `robots.txt`, `llms.txt` and `.well-known/security.txt`, refreshes the sitemap dates and writes `CNAME`. Safe to run again. Commit and push. Then redeploy the Worker.
+4. **Connect the form.** `formEmail` is already set to `mnmwebsitesforyou@gmail.com`. After a deploy, submit one real test request on the live site. FormSubmit emails that inbox an *Activate Form* link: click it once. Mark the first FormSubmit email *Not spam*. Optional: after activation FormSubmit offers a random alias; put that in `formEmail` instead to keep the address away from spam bots, and use it in the form's `action` in `index.html` too (that address is what visitors with JavaScript off post to; they then land on `thanks/`).
 5. **Fill in the rest of `config.js`** (phone, booking link, socials) as each is ready.
 6. **Submit the sitemap** in Google Search Console: `https://yourdomain.com/sitemap.xml`.
 
@@ -145,7 +145,9 @@ The suite starts its own static server and checks:
 - **Polish:** every page passes axe in the dark theme too; typography (curly apostrophes, ellipses, tabular prices, balanced headings); the phone action bar's show/hide rules; copy-email and its toast; the nav's section highlight, debounced errors and the loading state while sending.
 - **Mobile menu**, **keyboard use** and **visible focus**.
 - **axe-core:** zero violations (WCAG 2.0–2.2 A/AA plus best practices) on every page, at phone and desktop sizes, and in each form state.
-- **Fallbacks:** JavaScript off and reduced motion.
+- **Fallbacks:** JavaScript off (the form still sends, straight to FormSubmit, and lands on the `thanks/` page) and reduced motion.
+- **Form helpers:** a typed draft survives a reload in the same tab and can be cleared, the email typo hint (gmial.com → gmail.com and similar) and its one-tap fix, and the next steps shown after sending.
+- **FAQ deep links** (`/#faq-own` opens that answer), **prefetch on hover** for other pages, **Windows High Contrast** (forced colors), **`.well-known/security.txt`**, and the **thank-you page**.
 - **Security:** every page under the exact CSP from `_headers`, with no violations.
 - **404 page** and **`scripts/set-domain.sh`**.
 
@@ -169,7 +171,9 @@ index.html                      home page
 work/legendary-detailing/       case study
 terms/, privacy/, refunds/      Terms of Service, Privacy Policy, Refund and Cancellation Policy
 favicon.ico                     16/32/48px icon made from assets/img/favicon.svg
-404.html                        branded not-found page (root-relative paths)
+404.html                        branded not-found page with links to popular pages (root-relative paths)
+thanks/                         thank-you page for visitors who send the form with JavaScript off (noindex)
+.well-known/security.txt        where to report a security problem (renew Expires every year, next by 2027-12-15)
 assets/css/site.css             all styles and design tokens
 assets/js/config.js             owner settings (form and business email are set)
 assets/js/main.js               settings, menu, reveals, the project form
