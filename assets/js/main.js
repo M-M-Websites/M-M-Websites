@@ -189,10 +189,45 @@
     copyBtn.hidden = true;
   }
 
+  /* ---------- FAQ deep links: /#faq-own opens that answer, so one question can be shared ---------- */
+  function openFaqFromHash() {
+    var id = decodeURIComponent((location.hash || '').slice(1));
+    if (!/^faq-[a-z-]+$/.test(id)) return;
+    var item = document.getElementById(id);
+    if (!item || !item.classList.contains('qa')) return;
+    item.open = true;
+    item.scrollIntoView({ block: 'start', behavior: reduceMotion ? 'auto' : 'smooth' });
+    var sum = $('summary', item); if (sum) sum.focus({ preventScroll: true });
+  }
+  openFaqFromHash();
+  window.addEventListener('hashchange', openFaqFromHash);
+
+  /* ---------- prefetch other pages when a visitor shows intent (hover or touch), so they open instantly ---------- */
+  var saveData = navigator.connection && navigator.connection.saveData;
+  if (!saveData) {
+    var prefetched = {};
+    var prefetch = function (a) {
+      if (!a || !a.href || a.target === '_blank' || a.hasAttribute('download')) return;
+      var u;
+      try { u = new URL(a.href, location.href); } catch (e) { return; }
+      if (u.origin !== location.origin || u.pathname === location.pathname || /\.[a-z0-9]+$/i.test(u.pathname)) return;
+      var key = u.origin + u.pathname;
+      if (prefetched[key]) return;
+      prefetched[key] = true;
+      var l = document.createElement('link');
+      l.rel = 'prefetch'; l.href = key;
+      document.head.appendChild(l);
+    };
+    document.addEventListener('pointerover', function (e) { if (e.pointerType !== 'touch') prefetch(e.target.closest && e.target.closest('a[href]')); }, { passive: true });
+    document.addEventListener('touchstart', function (e) { prefetch(e.target.closest && e.target.closest('a[href]')); }, { passive: true });
+    document.addEventListener('focusin', function (e) { prefetch(e.target.closest && e.target.closest('a[href]')); });
+  }
+
   /* ---------- Start a project form ---------- */
   var form = $('#project-form');
   if (!form) return;
 
+  form.noValidate = true;
   var submit = $('#f-submit');
   var status = $('#form-status');
   var connected = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(CFG.formEmail) || /^[a-z0-9]{16,}$/i.test(CFG.formEmail);
@@ -254,6 +289,81 @@
   });
   $$('input[name="needs"]', form).forEach(function (c) {
     c.addEventListener('change', function () { if (needsSet.getAttribute('aria-invalid') === 'true') validateNeeds(); });
+  });
+
+  /* Email typo hint: offers the likely intended address (a common provider) with a one-tap fix, so replies don't bounce */
+  var TYPO_DOMAINS = {
+    'gmial.com': 'gmail.com', 'gmal.com': 'gmail.com', 'gmai.com': 'gmail.com', 'gamil.com': 'gmail.com', 'gnail.com': 'gmail.com',
+    'gmail.co': 'gmail.com', 'gmail.con': 'gmail.com', 'gmail.cm': 'gmail.com', 'gmaill.com': 'gmail.com', 'gmali.com': 'gmail.com',
+    'yaho.com': 'yahoo.com', 'yahooo.com': 'yahoo.com', 'yahoo.co': 'yahoo.com', 'yahoo.con': 'yahoo.com', 'yhoo.com': 'yahoo.com',
+    'hotmial.com': 'hotmail.com', 'hotmal.com': 'hotmail.com', 'hotmail.co': 'hotmail.com', 'hotmail.con': 'hotmail.com',
+    'outlok.com': 'outlook.com', 'outloo.com': 'outlook.com', 'outlook.co': 'outlook.com', 'outlook.con': 'outlook.com',
+    'iclod.com': 'icloud.com', 'icloud.co': 'icloud.com', 'icoud.com': 'icloud.com', 'icloud.con': 'icloud.com',
+    'aol.co': 'aol.com', 'aol.con': 'aol.com',
+  };
+  var emailHint = $('#f-email-hint');
+  function emailSuggestion(v) {
+    var m = /^([^\s@]+)@([^\s@]+)$/.exec(v.trim().toLowerCase());
+    return m && TYPO_DOMAINS[m[2]] ? m[1] + '@' + TYPO_DOMAINS[m[2]] : '';
+  }
+  function updateEmailHint() {
+    if (!emailHint) return;
+    var fix = emailSuggestion(fields.email.input.value);
+    emailHint.textContent = '';
+    emailHint.hidden = !fix;
+    if (!fix) return;
+    var b = el('button', { type: 'button', 'class': 'linkbtn' }, 'Use ' + fix);
+    b.addEventListener('click', function () {
+      fields.email.input.value = fix;
+      updateEmailHint();
+      validateField('email');
+      saveDraft();
+      fields.email.input.focus();
+    });
+    emailHint.append('Did you mean ' + fix + '? ', b);
+  }
+  fields.email.input.addEventListener('blur', updateEmailHint);
+  fields.email.input.addEventListener('input', function () { if (emailHint && !emailHint.hidden) updateEmailHint(); });
+
+  /* Saved draft: what a visitor types survives a reload or a trip to another page in the same tab.
+     It stays in this browser tab only (sessionStorage), is never sent anywhere, and is cleared once sent. */
+  var DRAFT_KEY = 'mm-project-draft';
+  var DRAFT_FIELDS = ['name', 'business', 'email', 'phone', 'website', 'message'];
+  var store = null;
+  try { store = window.sessionStorage; store.setItem('mm-test', '1'); store.removeItem('mm-test'); } catch (e) { store = null; }
+  function saveDraft() {
+    if (!store) return;
+    var d = {};
+    DRAFT_FIELDS.forEach(function (n) { var i = form.elements[n]; if (i && i.value.trim()) d[n] = i.value; });
+    var needs = $$('input[name="needs"]:checked', form).map(function (c) { return c.value; });
+    if (needs.length) d.needs = needs;
+    var t = $('input[name="timeline"]:checked', form); if (t) d.timeline = t.value;
+    try { if (Object.keys(d).length) store.setItem(DRAFT_KEY, JSON.stringify(d)); else store.removeItem(DRAFT_KEY); } catch (e) { /* storage full or blocked: nothing to do */ }
+  }
+  function clearDraft() { if (store) { try { store.removeItem(DRAFT_KEY); } catch (e) { /* ignore */ } } }
+  var restoredNote = $('#form-restored');
+  (function restoreDraft() {
+    if (!store) return;
+    var d;
+    try { d = JSON.parse(store.getItem(DRAFT_KEY) || 'null'); } catch (e) { d = null; }
+    if (!d || typeof d !== 'object') return;
+    var any = false;
+    DRAFT_FIELDS.forEach(function (n) { var i = form.elements[n]; if (i && typeof d[n] === 'string' && !i.value) { i.value = d[n]; any = true; } });
+    if (Array.isArray(d.needs)) $$('input[name="needs"]', form).forEach(function (c) { if (d.needs.indexOf(c.value) > -1) { c.checked = true; any = true; } });
+    if (typeof d.timeline === 'string') $$('input[name="timeline"]', form).forEach(function (r) { if (r.value === d.timeline) { r.checked = true; any = true; } });
+    if (any && restoredNote) restoredNote.hidden = false;
+  })();
+  form.addEventListener('input', saveDraft);
+  form.addEventListener('change', saveDraft);
+  var clearBtn = $('#form-clear');
+  if (clearBtn) clearBtn.addEventListener('click', function () {
+    form.reset();
+    clearDraft();
+    Object.keys(fields).forEach(function (k) { showError(fields[k], ''); });
+    needsSet.setAttribute('aria-invalid', 'false'); needsErr.hidden = true;
+    if (emailHint) emailHint.hidden = true;
+    restoredNote.hidden = true;
+    fields.name.input.focus();
   });
 
   function setStatus(kind, nodes) {
@@ -350,6 +460,8 @@
         if (!res.ok || String(json.success) !== 'true') throw new Error(json.message || 'HTTP ' + res.status);
       });
     }).then(function () {
+      clearDraft();
+      if (restoredNote) restoredNote.hidden = true;
       var done = $('#form-done');
       $('#done-name').textContent = data.name ? ', ' + data.name.split(/\s+/)[0] : '';
       form.hidden = true;

@@ -741,3 +741,31 @@ fieldset.field { border: 0; padding: 0; margin: 0; }
 @media (min-width: 960px) { .seo__plan { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: var(--s-8); align-items: start; } }
 .seo__plan-title { font-size: clamp(1.4rem, 1vw + 1.1rem, 1.75rem); }
 .seo .bill .btn { margin-top: var(--s-5); }
+
+/* ---------- 404 and thank-you pages: popular links ---------- */
+.lost__links { margin-top: var(--s-7); padding-top: var(--s-5); border-top: 1px solid var(--rule); max-width: 40rem; }
+.lost__label { font-family: var(--mono); font-size: 0.85rem; color: var(--ink-2); }
+.lost__links ul { display: flex; flex-wrap: wrap; gap: var(--s-2) var(--s-5); margin: var(--s-3) 0 0; padding: 0; list-style: none; }
+.lost__links a { display: inline-flex; align-items: center; min-height: 44px; color: var(--ink); font-weight: 600; text-decoration: underline; text-underline-offset: 0.2em; }
+.lost__links a:hover { color: var(--red-ink); }
+
+/* ---------- form: kept draft, email hint, next steps after sending ---------- */
+.form__restored { display: flex; flex-wrap: wrap; align-items: center; gap: 0 var(--s-2); padding: var(--s-3) var(--s-4); border-radius: var(--r-s, 8px); background: var(--paper-2, rgba(0,0,0,.04)); color: var(--ink-2); font-size: 0.9rem; }
+.linkbtn { display: inline-flex; align-items: center; min-height: 44px; padding: 0; border: 0; background: none; color: var(--ink); font: inherit; font-weight: 600; text-decoration: underline; text-underline-offset: 0.2em; cursor: pointer; }
+.linkbtn:hover { color: var(--red-ink); }
+.linkbtn:focus-visible { outline: 3px solid var(--red); outline-offset: 2px; border-radius: 4px; }
+.field__hint { display: flex; flex-wrap: wrap; align-items: center; gap: 0 var(--s-2); color: var(--ink-2); font-size: 0.9rem; }
+.done__next { margin: var(--s-4) 0 0; padding-left: 1.1rem; display: grid; gap: var(--s-2); color: var(--ink-2); }
+.done__next a { color: var(--ink); font-weight: 600; text-decoration: underline; text-underline-offset: 0.2em; }
+
+/* ---------- Windows High Contrast and other forced-color modes ---------- */
+@media (forced-colors: active) {
+  .chip span { border: 1px solid ButtonText; }
+  .chip input:checked + span { background: Highlight; border-color: Highlight; color: HighlightText; forced-color-adjust: none; }
+  .chip input:checked + span::before { background: HighlightText; }
+  .chip input:focus-visible + span, .btn:focus-visible, a:focus-visible, button:focus-visible, summary:focus-visible { outline: 3px solid Highlight; outline-offset: 2px; }
+  .btn { border: 2px solid ButtonText; }
+  .qa summary::after { content: "+"; display: grid; place-items: center; background: none; border: 1px solid CanvasText; color: CanvasText; font-weight: 700; line-height: 1; }
+  .field__err::before, .req { color: CanvasText; }
+  .dock, .formcard, .bill { border: 1px solid CanvasText; }
+}
