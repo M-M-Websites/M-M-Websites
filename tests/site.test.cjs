@@ -11,12 +11,13 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const { execFileSync } = require('child_process');
-const { chromium, devices } = require('playwright');
+const { chromium } = require('playwright');
 
 const ROOT = path.resolve(__dirname, '..');
 const AXE = require.resolve('axe-core/axe.min.js');
 const HEADERS = fs.readFileSync(path.join(ROOT, '_headers'), 'utf8');
 const CSP = (HEADERS.match(/Content-Security-Policy:\s*(.+)/) || [])[1];
+const PERMISSIONS = (HEADERS.match(/Permissions-Policy:\s*(.+)/) || [])[1];
 const SITE = (fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8').match(/<link rel="canonical" href="([^"]+)"/) || [])[1];
 const PAGES = ['/', '/work/legendary-detailing/', '/terms/', '/privacy/', '/refunds/'];
 const PAY_LINK = 'https://buy.stripe.com/aFa6oGcdibNs7tHbfEaEE01';
@@ -43,6 +44,7 @@ function startServer(withCsp) {
       let file = path.join(ROOT, url.endsWith('/') ? url + 'index.html' : url);
       const headers = {};
       if (withCsp && CSP) headers['Content-Security-Policy'] = CSP;
+      if (withCsp && PERMISSIONS) headers['Permissions-Policy'] = PERMISSIONS;
       if (!file.startsWith(ROOT) || !fs.existsSync(file) || fs.statSync(file).isDirectory() || /[\\/](tests|scripts)[\\/]/.test(file.slice(ROOT.length))) {
         res.writeHead(404, { ...headers, 'Content-Type': TYPES['.html'] });
         return res.end(fs.readFileSync(path.join(ROOT, '404.html')));
@@ -71,7 +73,10 @@ async function openPage(browser, base, { opts = {}, route = '/', config = null, 
   const formRequests = [];
   page.on('console', (m) => { if (m.type() === 'error') problems.push(`console: ${m.text()}`); });
   page.on('pageerror', (e) => problems.push(`pageerror: ${e.message}`));
-  page.on('requestfailed', (r) => { if (!r.url().includes('formsubmit.co')) problems.push(`requestfailed: ${r.url()}`); });
+  page.on('requestfailed', (r) => {
+    const prefetchCancelled = /ERR_ABORTED/.test((r.failure() || {}).errorText || '') && r.resourceType() === 'other';
+    if (!r.url().includes('formsubmit.co') && !prefetchCancelled) problems.push(`requestfailed: ${r.url()}`);
+  });
   page.on('response', (r) => { if (r.status() >= 400 && !r.url().includes('formsubmit.co')) problems.push(`HTTP ${r.status()}: ${r.url()}`); });
   if (config) {
     await page.route('**/assets/js/config.js', (r) => r.fulfill({ contentType: 'text/javascript', body: `window.MM_CONFIG = ${JSON.stringify(config)};` }));
@@ -93,7 +98,6 @@ async function axe(page, label) {
   await page.evaluate(() => document.getAnimations().forEach((a) => { try { a.finish(); } catch (e) { a.pause(); } }));
   await page.addScriptTag({ path: AXE });
   const r = await page.evaluate(async () => {
-    // eslint-disable-next-line no-undef
     const out = await axe.run(document, { resultTypes: ['violations'], runOnly: { type: 'tag', values: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa', 'best-practice'] } });
     return out.violations.map((v) => `${v.impact} ${v.id}: ${v.help} -> ${v.nodes.slice(0, 3).map((n) => n.target.join(' ')).join(' | ')}`);
   });
@@ -798,6 +802,133 @@ async function launch() {
   });
 
   /* 14. 404 */
+  await test('form resilience: offline says so without sending; a hung request gives up and keeps the details', async () => {
+    const off = await openPage(browser, base, { mock: (r) => r.fulfill({ status: 200, contentType: 'application/json', body: '{"success":"true"}' }) });
+    await fillValid(off.page);
+    await off.ctx.setOffline(true);
+    await off.page.click('#f-submit');
+    await off.page.locator('#form-status').waitFor({ state: 'visible' });
+    assert(/offline/i.test(await off.page.locator('#form-status').innerText()), 'offline message');
+    eq(off.formRequests.length, 0, 'nothing sent while offline');
+    eq(await off.page.inputValue('#f-name'), 'Jordan Rivers', 'details kept');
+    await off.ctx.setOffline(false);
+    await off.page.click('#f-submit');
+    await off.page.locator('#form-done').waitFor({ state: 'visible' });
+    eq(off.formRequests.length, 1, 'sends once back online');
+    await off.ctx.close();
+
+    const hang = await openPage(browser, base, { mock: () => new Promise(() => {}) }); // FormSubmit never answers
+    await hang.page.evaluate(() => { window.MM_SEND_TIMEOUT_MS = 1500; });
+    await fillValid(hang.page);
+    await hang.page.click('#f-submit');
+    await hang.page.locator('#form-status.is-error').waitFor({ state: 'visible', timeout: 8000 });
+    assert(/didn.t send/i.test(await hang.page.locator('#form-status').innerText()), 'error after the timeout');
+    assert(await hang.page.locator('#f-submit').isEnabled(), 'button usable again');
+    eq(await hang.page.inputValue('#f-business'), 'Rivers Plumbing', 'details kept after a timeout');
+    await hang.ctx.close();
+  });
+
+  await test('pricing: says what happens after you pay, with a working link to the process', async () => {
+    const { ctx, page } = await openPage(browser, base, { opts: { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true } });
+    const steps = await page.$$eval('.after-pay__steps li', (l) => l.map((x) => x.textContent.trim()));
+    eq(steps.length, 3, 'three steps');
+    assert(/Stripe emails your receipt/.test(steps[0]), 'receipt step');
+    assert(/preview link before anything goes live/.test(steps[2]), 'preview step');
+    const box = await page.locator('.bill').filter({ has: page.locator('#pay-link') }).boundingBox();
+    const after = await page.locator('.after-pay').boundingBox();
+    const pay = await page.locator('#pay-link').boundingBox();
+    assert(after.y > box.y && after.y < pay.y, 'shown in the pricing card, above the checkout button');
+    eq(await page.locator('.after-pay a').getAttribute('href'), '#process', 'links to the process');
+    await ctx.close();
+  });
+
+  await test('navigation: SEO services leads the header and footer on every page', async () => {
+    for (const route of PAGES) {
+      const { ctx, page } = await openPage(browser, base, { route, opts: { viewport: { width: 1440, height: 900 } } });
+      const firstNav = await page.locator('#nav-list a').first();
+      eq((await firstNav.innerText()).replace(/\s+/g, ' ').trim(), 'SEO services', `${route} header`);
+      assert(/#seo$/.test(await firstNav.getAttribute('href')), `${route} header link`);
+      eq(await page.locator('.footer a.nav__seo').count(), 1, `${route} footer`);
+      if (route !== '/') {
+        await firstNav.click();
+        await page.waitForLoadState('networkidle');
+        eq(new URL(page.url()).hash, '#seo', `${route} lands on the SEO section`);
+      }
+      await ctx.close();
+    }
+  });
+
+  await test('policy pages: "On this page" lists every section and each link lands on it', async () => {
+    for (const route of ['/terms/', '/privacy/', '/refunds/']) {
+      const { ctx, page, problems } = await openPage(browser, base, { route, opts: { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true } });
+      const heads = await page.$$eval('.legal__section h2', (h) => h.map((x) => [x.id, x.textContent.trim()]));
+      const toc = await page.$$eval('.toc a', (a) => a.map((x) => [x.getAttribute('href').slice(1), x.textContent.trim()]));
+      eq(JSON.stringify(toc), JSON.stringify(heads), `${route} contents match the sections`);
+      const last = page.locator('.toc a').last();
+      await last.click();
+      const target = toc[toc.length - 1][0];
+      await page.waitForFunction((id) => { const t = document.getElementById(id).getBoundingClientRect().top; return t >= 0 && t < innerHeight * 0.5; }, target, { timeout: 5000 });
+      eq(problems.length, 0, `${route} errors: ${problems.join('; ')}`);
+      await ctx.close();
+    }
+  });
+
+  await test('print: FAQ answers print open, chrome is hidden, light colours even in dark mode, pay link shows its address', async () => {
+    const { ctx, page } = await openPage(browser, base, { opts: { viewport: { width: 1024, height: 768 }, colorScheme: 'dark' } });
+    eq(await page.locator('.qa[open]').count(), 0, 'answers closed on screen');
+    await page.evaluate(() => window.dispatchEvent(new Event('beforeprint')));
+    eq(await page.locator('.qa[open]').count(), 12, 'every answer open for printing');
+    await page.emulateMedia({ media: 'print', colorScheme: 'dark' });
+    for (const sel of ['.masthead', '.footer', '.dock', '#start']) eq(await page.locator(sel).first().evaluate((e) => getComputedStyle(e).display), 'none', `${sel} hidden in print`);
+    eq(await page.evaluate(() => getComputedStyle(document.body).backgroundColor), 'rgb(255, 255, 255)', 'white paper');
+    assert((await page.locator('#pay-link').evaluate((e) => getComputedStyle(e, '::after').content)).includes('buy.stripe.com'), 'checkout address printed');
+    await page.emulateMedia({ media: 'screen' });
+    await page.evaluate(() => window.dispatchEvent(new Event('afterprint')));
+    eq(await page.locator('.qa[open]').count(), 0, 'answers closed again after printing');
+    await ctx.close();
+  });
+
+  await test('more contrast: muted text and field borders get stronger when the system asks', async () => {
+    const read = async (contrast) => {
+      const { ctx, page } = await openPage(browser, base, { opts: { viewport: { width: 1024, height: 768 }, contrast } });
+      const v = await page.evaluate(() => ({ muted: getComputedStyle(document.documentElement).getPropertyValue('--muted').trim(), border: getComputedStyle(document.querySelector('#f-name')).borderTopColor }));
+      await ctx.close();
+      return v;
+    };
+    const normal = await read('no-preference');
+    const more = await read('more');
+    assert(normal.muted !== more.muted, `muted text darker (${normal.muted} -> ${more.muted})`);
+    assert(normal.border !== more.border, `field border stronger (${normal.border} -> ${more.border})`);
+    const { ctx, page } = await openPage(browser, base, { opts: { viewport: { width: 1024, height: 768 }, contrast: 'more' } });
+    await axe(page, 'more contrast');
+    await ctx.close();
+  });
+
+  await test('sitemap: every lastmod is at least the date its page last changed in git', async () => {
+    const sm = fs.readFileSync(path.join(ROOT, 'sitemap.xml'), 'utf8');
+    const entries = [...sm.matchAll(/<loc>([^<]+)<\/loc>\s*<lastmod>([^<]+)<\/lastmod>/g)];
+    eq(entries.length, PAGES.length, 'one entry per page');
+    for (const [, loc, lastmod] of entries) {
+      const rel = new URL(loc).pathname.replace(/^\//, '') + 'index.html';
+      const changed = execFileSync('git', ['log', '-1', '--format=%cs', '--', rel], { cwd: ROOT, encoding: 'utf8' }).trim();
+      assert(/^\d{4}-\d{2}-\d{2}$/.test(lastmod), `${loc} lastmod format`);
+      assert(!changed || lastmod >= changed, `${loc} lastmod ${lastmod} is older than its last change ${changed}: update sitemap.xml`);
+    }
+  });
+
+  await test('permissions policy: sensors, devices and ad topics are switched off, with no header errors', async () => {
+    for (const f of ['camera', 'microphone', 'geolocation', 'payment', 'usb', 'accelerometer', 'gyroscope', 'magnetometer', 'serial', 'hid', 'midi', 'display-capture', 'browsing-topics']) {
+      assert(new RegExp(`(^|[ ,])${f}=\\(\\)`).test(PERMISSIONS), `${f} disabled`);
+    }
+    const ctx = await browser.newContext();
+    const page = await ctx.newPage();
+    const msgs = [];
+    page.on('console', (m) => { if (/permissions.policy|feature policy/i.test(m.text())) msgs.push(m.text()); });
+    await page.goto(cspBase + '/', { waitUntil: 'networkidle' });
+    eq(msgs.length, 0, `header warnings: ${msgs.join('; ')}`);
+    await ctx.close();
+  });
+
   await test('404: unknown address returns the branded page with a way home', async () => {
     const { ctx, page, response } = await openPage(browser, base, { route: '/no/such/page' });
     eq(response.status(), 404, 'status');
@@ -847,6 +978,7 @@ async function launch() {
     assert(await page.locator('input[name="needs"][value="A redesign of my current site"]').isChecked(), 'needs kept');
     assert(await page.locator('input[name="timeline"][value="Within a month"]').isChecked(), 'timeline kept');
     assert(await page.locator('#form-restored').isVisible(), 'says the draft was kept');
+    await page.locator('#start').evaluate((e) => e.scrollIntoView({ block: 'start', behavior: 'instant' })); // nothing half under the sticky header
     await axe(page, 'restored draft');
     await page.click('#form-clear');
     eq(await page.inputValue('#f-name'), '', 'cleared'); assert(!(await page.locator('#form-restored').isVisible()), 'note hidden after clearing');
