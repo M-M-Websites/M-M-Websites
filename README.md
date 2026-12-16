@@ -4,7 +4,7 @@ The studio website for **M&M Websites**, a small web design studio that designs 
 
 - **Stack:** hand-written HTML, CSS and vanilla JavaScript. No framework, no build step. Live as a Cloudflare Worker with Static Assets (`mnm-websites`). Wrangler can deploy it; Netlify still works as an alternative.
 - **Pages:** home (`index.html`), the Legendary Detailing case study (`work/legendary-detailing/`), the Terms of Service (`terms/`), Privacy Policy (`privacy/`) and Refund and Cancellation Policy (`refunds/`) pages, and a branded `404.html`.
-- **Quality:** 41-test Playwright + axe-core suite, all passing. Lighthouse 100 for Accessibility, Best Practices and SEO on every page, mobile and desktop (see *Testing*).
+- **Quality:** ESLint and HTML validation, then a 49-test Playwright + axe-core suite, all passing. Lighthouse 100 for Accessibility, Best Practices and SEO on every page, mobile and desktop (see *Testing*).
 
 ---
 
@@ -145,6 +145,14 @@ The suite starts its own static server and checks:
 - **Polish:** every page passes axe in the dark theme too; typography (curly apostrophes, ellipses, tabular prices, balanced headings); the phone action bar's show/hide rules; copy-email and its toast; the nav's section highlight, debounced errors and the loading state while sending.
 - **Mobile menu**, **keyboard use** and **visible focus**.
 - **axe-core:** zero violations (WCAG 2.0–2.2 A/AA plus best practices) on every page, at phone and desktop sizes, and in each form state.
+- **Form resilience:** offline says so and sends nothing; a request that hangs gives up after 20 seconds with the details kept.
+- **Pricing:** "What happens after you pay" sits in the pricing card above checkout.
+- **Navigation:** SEO services leads the header and footer on every page.
+- **Policy pages:** the "On this page" contents match every section and each link lands on it.
+- **Print:** FAQ answers print open, the header, footer, form and phone bar are hidden, it prints light even in dark mode, and the checkout address prints.
+- **More contrast:** with the system's "increase contrast" setting, muted text and field borders get stronger (and still pass axe).
+- **Sitemap dates:** every `<lastmod>` is at least the date its page last changed in git, so update `sitemap.xml` when you change a page.
+- **Permissions policy:** sensors, devices and ad topics are switched off, and Chrome reports no header errors.
 - **Fallbacks:** JavaScript off (the form still sends, straight to FormSubmit, and lands on the `thanks/` page) and reduced motion.
 - **Form helpers:** a typed draft survives a reload in the same tab and can be cleared, the email typo hint (gmial.com → gmail.com and similar) and its one-tap fix, and the next steps shown after sending.
 - **FAQ deep links** (`/#faq-own` opens that answer), **prefetch on hover** for other pages, **Windows High Contrast** (forced colors), **`.well-known/security.txt`**, and the **thank-you page**.
