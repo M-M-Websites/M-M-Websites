@@ -74,6 +74,17 @@
     } catch (e) { /* leave the static data as it is */ }
   }
 
+  /* ---------- printing: every FAQ answer prints open, then goes back to how it was ---------- */
+  var printOpened = [];
+  window.addEventListener('beforeprint', function () {
+    printOpened = $$('details:not([open])');
+    printOpened.forEach(function (d) { d.open = true; });
+  });
+  window.addEventListener('afterprint', function () {
+    printOpened.forEach(function (d) { d.open = false; });
+    printOpened = [];
+  });
+
   /* ---------- year ---------- */
   var year = $('#year');
   if (year) year.textContent = String(new Date().getFullYear());
@@ -405,6 +416,7 @@
   }
 
   var sending = false;
+  var SEND_TIMEOUT_MS = 20000;
   form.addEventListener('submit', function (e) {
     e.preventDefault();
     if (sending) return;
@@ -443,6 +455,11 @@
       return;
     }
 
+    if (navigator.onLine === false) {
+      setStatus('warn', ['You seem to be offline, so nothing was sent. Your details are still here: press Send again once you\u2019re connected.'].concat(fallbackNodes()));
+      return;
+    }
+
     sending = true;
     var label = submit.textContent;
     submit.disabled = true;
@@ -451,7 +468,10 @@
     form.setAttribute('aria-busy', 'true');
     var slow = setTimeout(function () { submit.textContent = 'Still sending\u2026'; }, 4000);
 
+    var ctrl = window.AbortController ? new AbortController() : null;
+    var giveUp = setTimeout(function () { if (ctrl) ctrl.abort(); }, Number(window.MM_SEND_TIMEOUT_MS) || SEND_TIMEOUT_MS); // tests shorten it
     fetch('https://formsubmit.co/ajax/' + encodeURIComponent(CFG.formEmail), {
+      signal: ctrl ? ctrl.signal : undefined,
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
       body: JSON.stringify(data),
@@ -472,6 +492,7 @@
     }).then(function () {
       sending = false;
       clearTimeout(slow);
+      clearTimeout(giveUp);
       submit.classList.toggle('is-loading', false);
       submit.disabled = false;
       submit.textContent = label;
