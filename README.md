@@ -4,7 +4,7 @@ The studio website for **M&M Websites**, a small web design studio that designs 
 
 - **Stack:** hand-written HTML, CSS and vanilla JavaScript. No framework, no build step. Live as a Cloudflare Worker with Static Assets (`mnm-websites`). Wrangler can deploy it; Netlify still works as an alternative.
 - **Pages:** home (`index.html`), the Legendary Detailing case study (`work/legendary-detailing/`), the Terms of Service (`terms/`), Privacy Policy (`privacy/`) and Refund and Cancellation Policy (`refunds/`) pages, and a branded `404.html`.
-- **Quality:** ESLint and HTML validation, then a 49-test Playwright + axe-core suite, all passing. Lighthouse 100 for Accessibility, Best Practices and SEO on every page, mobile and desktop (see *Testing*).
+- **Quality:** ESLint and HTML validation, then a 56-test Playwright + axe-core suite, all passing. Lighthouse 100 for Accessibility, Best Practices and SEO on every page, mobile and desktop (see *Testing*).
 
 ---
 
@@ -153,6 +153,12 @@ The suite starts its own static server and checks:
 - **More contrast:** with the system's "increase contrast" setting, muted text and field borders get stronger (and still pass axe).
 - **Sitemap dates:** every `<lastmod>` is at least the date its page last changed in git, so update `sitemap.xml` when you change a page.
 - **Permissions policy:** sensors, devices and ad topics are switched off, and Chrome reports no header errors.
+- **Case study:** every screenshot opens full size in a dialog (Escape, Close or a tap outside closes it, focus returns); the Legendary Detailing test count is the checked one.
+- **FAQ:** each answer has a *Copy link to this answer* button.
+- **Form keyboards:** Enter shows *Next*, names get capitals, email and website get no capitals or spellcheck.
+- **worker.js:** `www` redirects to the bare domain for any domain, keeping the path and query (unit-tested with a mock of the assets binding).
+- **Discovery:** `llms.txt` links every FAQ answer, the sitemap lists the case study screenshots, and the business JSON-LD has a contact point.
+- **Policy pages:** every section ends with *Back to contents*; `Cross-Origin-Resource-Policy: same-origin` is set.
 - **Fallbacks:** JavaScript off (the form still sends, straight to FormSubmit, and lands on the `thanks/` page) and reduced motion.
 - **Form helpers:** a typed draft survives a reload in the same tab and can be cleared, the email typo hint (gmial.com → gmail.com and similar) and its one-tap fix, and the next steps shown after sending.
 - **FAQ deep links** (`/#faq-own` opens that answer), **prefetch on hover** for other pages, **Windows High Contrast** (forced colors), **`.well-known/security.txt`**, and the **thank-you page**.

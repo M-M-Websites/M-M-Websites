@@ -28,4 +28,17 @@ Each daily improvement run lists what it changed here, so later runs don't repea
 9. Stricter Permissions-Policy: sensors, serial, HID, MIDI, screen capture, wake lock, XR and ad topics are off (bluetooth left out: Chrome doesn't recognise it in this header).
 10. `prefers-contrast: more`: muted text, placeholders, field borders and rules get stronger, chips and outline buttons get 2px borders.
 
+## 2026-12-17
+
+1. Case study accuracy: the Legendary Detailing suite was run today and has 29 tests, so "24-test regression suite" now reads "a regression suite of 29 tests (as of December 2026)".
+2. Case study screenshots open full size in a native dialog (the largest file in each srcset), closable with Escape, the Close button or a tap outside; focus returns to the screenshot. Without JavaScript they stay plain images.
+3. `worker.js` redirects `www.` to the bare domain for any domain (it was hard-coded to mnmwebsitesforyou.com, which `set-domain.sh` doesn't touch), forcing https and keeping path and query. Unit-tested.
+4. Each FAQ answer has a "Copy link to this answer" button (uses the ids added on December 15).
+5. Form fields tell phone keyboards what to do: Enter shows Next, names and business names start with capitals, email and website have capitals and spellcheck off.
+6. `llms.txt` lists every FAQ question with a link to its answer, for AI assistants.
+7. The sitemap lists the six case study screenshots (image sitemap), so image search can find the real work.
+8. The business JSON-LD has a `contactPoint` (sales, the public email, English, the form address).
+9. `Cross-Origin-Resource-Policy: same-origin` in `_headers`. (`upgrade-insecure-requests` was considered and left out: HSTS already covers it and it would break the local CSP tests.)
+10. Terms, Privacy and Refunds: every section ends with a "Back to contents" link.
+
 Ideas not done yet: add AVO Advertising (live at avoad.com) to Featured work once Michael confirms it's a paying client and the live site is current; a print stylesheet check for the pricing card.
