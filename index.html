@@ -37,6 +37,7 @@
     "name": "M&M Websites",
     "url": "https://mnmwebsitesforyou.com/",
     "email": "mnmwebsitesforyou@gmail.com",
+    "contactPoint": { "@type": "ContactPoint", "contactType": "sales", "email": "mnmwebsitesforyou@gmail.com", "availableLanguage": "English", "url": "https://mnmwebsitesforyou.com/#start" },
     "logo": "https://mnmwebsitesforyou.com/assets/img/apple-touch-icon.png",
     "image": "https://mnmwebsitesforyou.com/assets/img/og-image.jpg",
     "description": "A web design studio that designs and hand-builds fast, mobile-first websites for local service businesses, with booking and quote forms, SEO foundations and launch help.",
@@ -532,12 +533,12 @@
             <div class="form__row form__row--2">
               <div class="field">
                 <label for="f-name">Your name <span class="req" aria-hidden="true">*</span></label>
-                <input id="f-name" name="name" type="text" autocomplete="name" required aria-describedby="f-name-err">
+                <input id="f-name" name="name" type="text" autocomplete="name" autocapitalize="words" enterkeyhint="next" required aria-describedby="f-name-err">
                 <p class="field__err" id="f-name-err" hidden></p>
               </div>
               <div class="field">
                 <label for="f-business">Business name <span class="req" aria-hidden="true">*</span></label>
-                <input id="f-business" name="business" type="text" autocomplete="organization" required aria-describedby="f-business-err">
+                <input id="f-business" name="business" type="text" autocomplete="organization" autocapitalize="words" enterkeyhint="next" required aria-describedby="f-business-err">
                 <p class="field__err" id="f-business-err" hidden></p>
               </div>
             </div>
@@ -545,19 +546,19 @@
             <div class="form__row form__row--2">
               <div class="field">
                 <label for="f-email">Email <span class="req" aria-hidden="true">*</span></label>
-                <input id="f-email" name="email" type="email" autocomplete="email" required aria-describedby="f-email-err">
+                <input id="f-email" name="email" type="email" autocomplete="email" autocapitalize="off" spellcheck="false" enterkeyhint="next" required aria-describedby="f-email-err">
                 <p class="field__err" id="f-email-err" hidden></p>
                 <p class="field__hint" id="f-email-hint" aria-live="polite" hidden></p>
               </div>
               <div class="field">
                 <label for="f-phone">Phone <span class="opt">(optional)</span></label>
-                <input id="f-phone" name="phone" type="tel" autocomplete="tel" inputmode="tel">
+                <input id="f-phone" name="phone" type="tel" autocomplete="tel" inputmode="tel" enterkeyhint="next">
               </div>
             </div>
 
             <div class="field">
               <label for="f-website">Current website <span class="opt">(if you have one)</span></label>
-              <input id="f-website" name="website" type="text" inputmode="url" autocomplete="url" placeholder="yourbusiness.com" aria-describedby="f-website-err">
+              <input id="f-website" name="website" type="text" inputmode="url" autocomplete="url" autocapitalize="off" spellcheck="false" enterkeyhint="next" placeholder="yourbusiness.com" aria-describedby="f-website-err">
               <p class="field__err" id="f-website-err" hidden></p>
             </div>
 

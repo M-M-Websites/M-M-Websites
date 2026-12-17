@@ -807,3 +807,21 @@ fieldset.field { border: 0; padding: 0; margin: 0; }
 .toc__list a { display: flex; align-items: center; gap: var(--s-2); min-height: 44px; color: var(--ink); font-weight: 600; text-decoration: none; }
 .toc__list a::before { content: counter(toc, decimal-leading-zero); font-family: var(--mono); font-size: 0.8rem; font-weight: 500; color: var(--red-ink); }
 .toc__list a:hover { color: var(--red-ink); text-decoration: underline; text-underline-offset: 0.2em; }
+
+/* ---------- case study: tap a screenshot to see it full size ---------- */
+.shot-zoom { display: block; width: 100%; padding: 0; border: 0; background: none; cursor: zoom-in; border-radius: inherit; }
+.shot-zoom:focus-visible { outline: 3px solid var(--red); outline-offset: 4px; }
+.viewer { width: min(96vw, 1400px); max-height: 94vh; padding: var(--s-4); border: 0; border-radius: var(--r-l); background: var(--surface); color: var(--ink); box-shadow: 0 30px 80px -20px rgba(var(--shadow-rgb), .6); }
+.viewer::backdrop { background: rgba(10, 11, 13, .8); }
+.viewer__img { display: block; width: auto; max-width: 100%; max-height: calc(94vh - 7rem); margin: var(--s-3) auto 0; border-radius: var(--r-m); }
+.viewer__cap { margin-top: var(--s-3); font-family: var(--mono); font-size: 0.85rem; color: var(--ink-2); text-align: center; }
+.viewer__close { display: flex; align-items: center; margin-left: auto; min-height: 44px; padding: 0 var(--s-4); border: 1px solid var(--rule-strong); border-radius: var(--r-pill); background: var(--surface); color: var(--ink); font: inherit; font-weight: 650; cursor: pointer; }
+.viewer__close:focus-visible { outline: 3px solid var(--red); outline-offset: 2px; }
+
+/* ---------- FAQ: copy a link to one answer ---------- */
+.qa__copy { margin: calc(var(--s-3) * -1) 0 var(--s-4); font-size: 0.9rem; color: var(--ink-2); }
+
+/* ---------- policy pages: back to the contents after each section ---------- */
+.legal__back { margin-top: var(--s-3) !important; font-size: 0.9rem; }
+.legal__back a { display: inline-flex; align-items: center; min-height: 44px; color: var(--ink-2); }
+@media print { .legal__back, .qa__copy, .viewer { display: none !important; } }

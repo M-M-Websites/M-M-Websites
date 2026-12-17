@@ -74,6 +74,61 @@
     } catch (e) { /* leave the static data as it is */ }
   }
 
+  /* ---------- case study screenshots: tap to see full size (a native <dialog>; without JavaScript they stay as they are) ---------- */
+  var shots = $$('.cs-figure img');
+  if (shots.length && typeof HTMLDialogElement === 'function') {
+    var viewer = el('dialog', { 'class': 'viewer', 'aria-label': 'Screenshot, full size' });
+    var vImg = el('img', { 'class': 'viewer__img', alt: '' });
+    var vCap = el('p', { 'class': 'viewer__cap' });
+    var vClose = el('button', { type: 'button', 'class': 'viewer__close' }, 'Close');
+    viewer.append(vClose, vCap);
+    document.body.appendChild(viewer);
+    var lastTrigger = null;
+    var largest = function (img) {
+      var best = { w: 0, url: img.currentSrc || img.src };
+      (img.getAttribute('srcset') || '').split(',').forEach(function (part) {
+        var m = /^\s*(\S+)\s+(\d+)w\s*$/.exec(part);
+        if (m && +m[2] > best.w) best = { w: +m[2], url: m[1] };
+      });
+      return new URL(best.url, location.href).href;
+    };
+    shots.forEach(function (img) {
+      var btn = el('button', { type: 'button', 'class': 'shot-zoom' });
+      btn.setAttribute('aria-label', 'View full size: ' + img.alt);
+      img.parentNode.insertBefore(btn, img);
+      btn.appendChild(img);
+      btn.addEventListener('click', function () {
+        lastTrigger = btn;
+        vImg.src = largest(img);
+        vImg.alt = img.alt;
+        viewer.insertBefore(vImg, vCap);
+        var cap = img.closest('figure') && $('figcaption', img.closest('figure'));
+        vCap.textContent = cap ? cap.textContent.trim() : '';
+        vCap.hidden = !vCap.textContent;
+        viewer.showModal();
+        vClose.focus();
+      });
+    });
+    vClose.addEventListener('click', function () { viewer.close(); });
+    viewer.addEventListener('click', function (e) { if (e.target === viewer) viewer.close(); }); // tap outside the picture
+    viewer.addEventListener('close', function () { vImg.remove(); vImg.removeAttribute('src'); if (lastTrigger) lastTrigger.focus(); });
+  }
+
+  /* ---------- FAQ: "Copy link" on each answer, for sharing one answer by text or email ---------- */
+  $$('.qa[id]').forEach(function (item) {
+    var body = $('.qa__body', item);
+    if (!body) return;
+    var b = el('button', { type: 'button', 'class': 'linkbtn qa__copy' }, 'Copy link to this answer');
+    b.addEventListener('click', function () {
+      var url = location.origin + location.pathname + '#' + item.id;
+      var ok = function () { toast('Link copied'); };
+      var fail = function () { toast('Couldn\u2019t copy. The link is ' + url); };
+      if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(url).then(ok, fail);
+      else fail();
+    });
+    body.after(b);
+  });
+
   /* ---------- printing: every FAQ answer prints open, then goes back to how it was ---------- */
   var printOpened = [];
   window.addEventListener('beforeprint', function () {
