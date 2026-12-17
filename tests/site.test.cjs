@@ -929,6 +929,100 @@ async function launch() {
     await ctx.close();
   });
 
+  await test('case study: screenshots open full size in a dialog that closes with Escape, a tap outside or the button', async () => {
+    const { ctx, page, problems } = await openPage(browser, base, { route: '/work/legendary-detailing/', opts: { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true } });
+    const zooms = page.locator('.shot-zoom');
+    eq(await zooms.count(), await page.locator('.cs-figure img').count(), 'every screenshot can be enlarged');
+    const first = zooms.first();
+    await first.scrollIntoViewIfNeeded();
+    await first.click();
+    await page.locator('dialog.viewer[open]').waitFor();
+    assert((await page.locator('.viewer__img').getAttribute('src')).endsWith('desktop-home-1800.webp'), 'largest file shown');
+    await page.waitForFunction(() => document.querySelector('.viewer__img').complete && document.querySelector('.viewer__img').naturalWidth > 0);
+    eq(await page.evaluate(() => document.activeElement.className), 'viewer__close', 'focus on Close');
+    await axe(page, 'screenshot viewer');
+    await page.keyboard.press('Escape');
+    await page.waitForFunction(() => !document.querySelector('dialog.viewer').open);
+    eq(await page.evaluate(() => document.activeElement.classList.contains('shot-zoom')), true, 'focus back on the screenshot');
+    await first.click();
+    await page.locator('.viewer__close').click();
+    await page.waitForFunction(() => !document.querySelector('dialog.viewer').open);
+    await first.click();
+    await page.mouse.click(5, 5); // the backdrop
+    await page.waitForFunction(() => !document.querySelector('dialog.viewer').open);
+    eq(problems.length, 0, `errors: ${problems.join('; ')}`);
+    await ctx.close();
+    const off = await openPage(browser, base, { route: '/work/legendary-detailing/', opts: { javaScriptEnabled: false } });
+    eq(await off.page.locator('.shot-zoom').count(), 0, 'without JavaScript the screenshots stay plain images');
+    await off.ctx.close();
+  });
+
+  await test('case study: the Legendary Detailing test count is stated as checked (29, December 2026)', async () => {
+    const body = fs.readFileSync(path.join(ROOT, 'work/legendary-detailing/index.html'), 'utf8');
+    assert(body.includes('a regression suite of 29 tests (as of December 2026)'), 'current count');
+    assert(!/24-test/.test(body), 'old count gone');
+  });
+
+  await test('faq: each answer has a Copy link button that copies its own address', async () => {
+    const { ctx, page, problems } = await openPage(browser, base, { opts: { viewport: { width: 1024, height: 768 }, permissions: ['clipboard-read', 'clipboard-write'] } });
+    eq(await page.locator('.qa__copy').count(), 12, 'one per answer');
+    await page.locator('#faq-own summary').click();
+    await page.locator('#faq-own .qa__copy').click();
+    await page.locator('#toast').waitFor({ state: 'visible' });
+    eq(await page.evaluate(() => navigator.clipboard.readText()), base + '/#faq-own', 'copied link');
+    await axe(page, 'faq open with copy link');
+    eq(problems.length, 0, `errors: ${problems.join('; ')}`);
+    await ctx.close();
+  });
+
+  await test('form: mobile keyboards get the right Enter key, capitals and spellcheck', async () => {
+    const { ctx, page } = await openPage(browser, base);
+    const a = (sel, k) => page.locator(sel).getAttribute(k);
+    for (const id of ['#f-name', '#f-business', '#f-email', '#f-phone', '#f-website']) eq(await a(id, 'enterkeyhint'), 'next', `${id} enterkeyhint`);
+    eq(await a('#f-name', 'autocapitalize'), 'words', 'name capitals'); eq(await a('#f-business', 'autocapitalize'), 'words', 'business capitals');
+    for (const id of ['#f-email', '#f-website']) { eq(await a(id, 'autocapitalize'), 'off', `${id} no capitals`); eq(await a(id, 'spellcheck'), 'false', `${id} no spellcheck`); }
+    await ctx.close();
+  });
+
+  await test('worker.js: www redirects to the bare domain with path and query kept; everything else is served as is', async () => {
+    const { pathToFileURL } = require('url');
+    const worker = (await import(pathToFileURL(path.join(ROOT, 'worker.js')).href)).default;
+    const served = [];
+    const env = { ASSETS: { fetch: async (req) => { served.push(req.url); return new Response('ok'); } } };
+    const r = await worker.fetch(new Request('https://www.mnmwebsitesforyou.com/terms/?utm_source=x'), env);
+    eq(r.status, 301, 'permanent redirect'); eq(r.headers.get('location'), 'https://mnmwebsitesforyou.com/terms/?utm_source=x', 'target');
+    const other = await worker.fetch(new Request('http://www.example-studio.com/'), env);
+    eq(other.headers.get('location'), 'https://example-studio.com/', 'works for any domain and forces https');
+    const ok = await worker.fetch(new Request('https://mnmwebsitesforyou.com/privacy/'), env);
+    eq(await ok.text(), 'ok', 'bare domain served'); eq(served.length, 1, 'assets called once');
+  });
+
+  await test('discovery: llms.txt links every FAQ answer, the sitemap lists real case study images, JSON-LD has a contact point', async () => {
+    const idx = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
+    const ids = [...idx.matchAll(/<details class="qa" id="(faq-[a-z-]+)">/g)].map((m) => m[1]);
+    const llms = fs.readFileSync(path.join(ROOT, 'llms.txt'), 'utf8');
+    for (const id of ids) assert(llms.includes(`${SITE}#${id})`), `llms.txt links #${id}`);
+    const sm = fs.readFileSync(path.join(ROOT, 'sitemap.xml'), 'utf8');
+    const imgs = [...sm.matchAll(/<image:loc>([^<]+)<\/image:loc>/g)].map((m) => m[1]);
+    assert(imgs.length >= 5, 'case study images listed');
+    for (const u of imgs) assert(fs.existsSync(path.join(ROOT, new URL(u).pathname)), `${u} exists`);
+    const ld = JSON.parse(idx.match(/<script type="application\/ld\+json" id="org-jsonld">([\s\S]*?)<\/script>/)[1]);
+    eq(ld.contactPoint.email, 'mnmwebsitesforyou@gmail.com', 'contact point email'); eq(ld.contactPoint.contactType, 'sales', 'contact type');
+  });
+
+  await test('policy pages: every section ends with a working Back to contents link', async () => {
+    for (const route of ['/terms/', '/privacy/', '/refunds/']) {
+      const { ctx, page } = await openPage(browser, base, { route, opts: { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true } });
+      eq(await page.locator('.legal__section .legal__back a[href="#contents"]').count(), await page.locator('.legal__section').count(), `${route} one per section`);
+      const last = page.locator('.legal__back a').last();
+      await last.scrollIntoViewIfNeeded();
+      await last.click();
+      await page.waitForFunction(() => { const t = document.getElementById('contents').getBoundingClientRect().top; return t >= 0 && t < innerHeight * 0.5; }, null, { timeout: 5000 });
+      await ctx.close();
+    }
+    assert(/^\s*Cross-Origin-Resource-Policy: same-origin$/m.test(HEADERS), 'Cross-Origin-Resource-Policy set');
+  });
+
   await test('404: unknown address returns the branded page with a way home', async () => {
     const { ctx, page, response } = await openPage(browser, base, { route: '/no/such/page' });
     eq(response.status(), 404, 'status');
