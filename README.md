@@ -4,7 +4,7 @@ The studio website for **M&M Websites**, a small web design studio that designs 
 
 - **Stack:** hand-written HTML, CSS and vanilla JavaScript. No framework, no build step. Live as a Cloudflare Worker with Static Assets (`mnm-websites`). Wrangler can deploy it; Netlify still works as an alternative.
 - **Pages:** home (`index.html`), the Legendary Detailing case study (`work/legendary-detailing/`), the Terms of Service (`terms/`), Privacy Policy (`privacy/`) and Refund and Cancellation Policy (`refunds/`) pages, and a branded `404.html`.
-- **Quality:** ESLint and HTML validation, then a 56-test Playwright + axe-core suite, all passing. Lighthouse 100 for Accessibility, Best Practices and SEO on every page, mobile and desktop (see *Testing*).
+- **Quality:** Stylelint, ESLint and HTML validation, then a 65-test Playwright + axe-core suite, all passing. Lighthouse 100 for Accessibility, Best Practices and SEO on every page, mobile and desktop (see *Testing*).
 
 ---
 
@@ -159,6 +159,12 @@ The suite starts its own static server and checks:
 - **worker.js:** `www` redirects to the bare domain for any domain, keeping the path and query (unit-tested with a mock of the assets binding).
 - **Discovery:** `llms.txt` links every FAQ answer, the sitemap lists the case study screenshots, and the business JSON-LD has a contact point.
 - **Policy pages:** every section ends with *Back to contents*; `Cross-Origin-Resource-Policy: same-origin` is set.
+- **Form extras:** every field has a sensible length limit, a counter appears near the message limit, and the confirmation lists what was sent.
+- **Social cards and app icons:** every page has `og:locale`, `og:image:type` and `twitter:image:alt`; `site.webmanifest` is linked from every page with real 192px, 512px and maskable icons, and loads under the CSP.
+- **CSP:** frames, workers and media are off; the manifest is allowed.
+- **Page weight budget:** each page stays under 500 KB, 20 requests, 70 KB of HTML, 40 KB of JavaScript, 75 KB of CSS and 150 KB per image.
+- **Case study dates:** the JSON-LD `datePublished` is the day the page was added and `dateModified` matches the sitemap.
+- **Policy pages on wide screens:** the contents sit beside the text and stay in view.
 - **Fallbacks:** JavaScript off (the form still sends, straight to FormSubmit, and lands on the `thanks/` page) and reduced motion.
 - **Form helpers:** a typed draft survives a reload in the same tab and can be cleared, the email typo hint (gmial.com → gmail.com and similar) and its one-tap fix, and the next steps shown after sending.
 - **FAQ deep links** (`/#faq-own` opens that answer), **prefetch on hover** for other pages, **Windows High Contrast** (forced colors), **`.well-known/security.txt`**, and the **thank-you page**.

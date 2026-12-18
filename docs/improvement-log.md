@@ -41,4 +41,17 @@ Each daily improvement run lists what it changed here, so later runs don't repea
 9. `Cross-Origin-Resource-Policy: same-origin` in `_headers`. (`upgrade-insecure-requests` was considered and left out: HSTS already covers it and it would break the local CSP tests.)
 10. Terms, Privacy and Refunds: every section ends with a "Back to contents" link.
 
+## 2026-12-18
+
+1. New FAQ: "Can I see my site before it goes live?", answered from the Process section (design review, preview link), with its JSON-LD twin and an `llms.txt` link.
+2. After sending, the confirmation lists what was sent (name, business, email, phone, website, needs, timeline, message).
+3. Every form field has a length limit (name 100, business 120, email 254, phone 30, website 200, message 4,000), and a counter appears in the last 15% of the message limit.
+4. Social cards: `og:locale`, `og:image:type` and `twitter:image:alt` on every page that has a card.
+5. `site.webmanifest` with 192px, 512px and maskable icons rendered from the favicon, linked from every page.
+6. CSP: `frame-src`, `worker-src` and `media-src` are `'none'`, and `manifest-src 'self'` is explicit.
+7. A page-weight budget test: 500 KB, 20 requests, 70 KB HTML, 40 KB JS, 75 KB CSS and 150 KB per image, on phones and desktops.
+8. Stylelint (correctness rules) runs in `npm run lint`. It found a duplicate rule in the reveal animations; merged into one with the same result.
+9. The case study's JSON-LD has `datePublished` (when the page was added, from git) and `dateModified` (kept equal to the sitemap date by a test).
+10. Terms, Privacy and Refunds: on screens 1100px and wider the contents sit in a sticky column beside the text (the "Back to contents" links show on phones only).
+
 Ideas not done yet: add AVO Advertising (live at avoad.com) to Featured work once Michael confirms it's a paying client and the live site is current; a print stylesheet check for the pricing card.
