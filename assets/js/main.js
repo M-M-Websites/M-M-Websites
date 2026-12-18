@@ -357,6 +357,19 @@
     c.addEventListener('change', function () { if (needsSet.getAttribute('aria-invalid') === 'true') validateNeeds(); });
   });
 
+  /* Message length: a quiet counter that appears near the limit */
+  var msgInput = $('#f-message');
+  var msgCount = $('#f-message-count');
+  function updateCount() {
+    if (!msgInput || !msgCount) return;
+    var max = Number(msgInput.getAttribute('maxlength')) || 4000;
+    var left = max - msgInput.value.length;
+    msgCount.hidden = left > max * 0.15;
+    msgCount.textContent = left === 1 ? '1 character left' : left + ' characters left';
+    msgCount.classList.toggle('is-out', left <= 0);
+  }
+  if (msgInput) { msgInput.addEventListener('input', updateCount); updateCount(); }
+
   /* Email typo hint: offers the likely intended address (a common provider) with a one-tap fix, so replies don't bounce */
   var TYPO_DOMAINS = {
     'gmial.com': 'gmail.com', 'gmal.com': 'gmail.com', 'gmai.com': 'gmail.com', 'gamil.com': 'gmail.com', 'gnail.com': 'gmail.com',
@@ -429,6 +442,7 @@
     needsSet.setAttribute('aria-invalid', 'false'); needsErr.hidden = true;
     if (emailHint) emailHint.hidden = true;
     restoredNote.hidden = true;
+    updateCount();
     fields.name.input.focus();
   });
 
@@ -537,6 +551,20 @@
     }).then(function () {
       clearDraft();
       if (restoredNote) restoredNote.hidden = true;
+      var summary = $('#done-summary');
+      if (summary) {
+        summary.textContent = '';
+        [['Name', data.name], ['Business', data.business], ['Email', data.email], ['Phone', data.phone], ['Website', data.website],
+          ['What you need', data.needs], ['Timeline', data.timeline],
+          ['Message', data.message.length > 280 ? data.message.slice(0, 280) + '…' : data.message]].forEach(function (row) {
+          if (!row[1]) return;
+          var wrap = el('div');
+          wrap.append(el('dt', {}, row[0]), el('dd', {}, row[1]));
+          summary.appendChild(wrap);
+        });
+        summary.hidden = !summary.children.length;
+        var sumLabel = $('#done-summary-label'); if (sumLabel) sumLabel.hidden = summary.hidden;
+      }
       var done = $('#form-done');
       $('#done-name').textContent = data.name ? ', ' + data.name.split(/\s+/)[0] : '';
       form.hidden = true;

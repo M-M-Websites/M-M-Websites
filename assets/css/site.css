@@ -685,8 +685,7 @@ fieldset.field { border: 0; padding: 0; margin: 0; }
   /* scroll reveals: fade, rise and come into focus, staggered */
   .js .reveal { opacity: 0; transform: translateY(14px); filter: blur(4px); transition: opacity .7s var(--ease-out), transform .7s var(--ease-out), filter .7s var(--ease-out); transition-delay: calc(var(--i, 0) * 60ms); }
   .js .reveal.is-in { opacity: 1; transform: none; filter: none; }
-  .js .ledger__row.is-in::after { animation: grow .9s var(--ease-out) forwards; animation-delay: calc(var(--i, 0) * 60ms + .3s); }
-  .js .ledger__row.is-in::after { animation-name: rule; }
+  .js .ledger__row.is-in::after { animation: rule .9s var(--ease-out) forwards; animation-delay: calc(var(--i, 0) * 60ms + .3s); }
 
   .js .steps.is-in::after { animation: grow 1.4s var(--ease-out) .2s forwards; }
   .qa[open] .qa__body { animation: open var(--t-slow) var(--ease-out); }
@@ -825,3 +824,23 @@ fieldset.field { border: 0; padding: 0; margin: 0; }
 .legal__back { margin-top: var(--s-3) !important; font-size: 0.9rem; }
 .legal__back a { display: inline-flex; align-items: center; min-height: 44px; color: var(--ink-2); }
 @media print { .legal__back, .qa__copy, .viewer { display: none !important; } }
+
+/* ---------- form: message counter, and what you sent ---------- */
+.field__count { justify-self: end; font-family: var(--mono); font-size: 0.8rem; color: var(--ink-2); }
+.field__count.is-out { color: var(--red-ink); font-weight: 600; }
+.done__summary-label { margin-top: var(--s-4); font-weight: 650; }
+.done__summary { display: grid; gap: var(--s-2); margin: var(--s-2) 0 0; padding: var(--s-4); border-radius: var(--r-m); background: var(--paper-2); font-size: 0.9rem; }
+.done__summary div { display: grid; grid-template-columns: 8.5rem 1fr; gap: var(--s-3); }
+.done__summary dt { font-weight: 650; color: var(--ink-2); }
+.done__summary dd { margin: 0; color: var(--ink); overflow-wrap: anywhere; white-space: pre-line; }
+@media (max-width: 479px) { .done__summary div { grid-template-columns: 1fr; gap: 0; } }
+
+/* ---------- policy pages: contents beside the text on wide screens ---------- */
+@media (min-width: 1100px) {
+  .legal-layout { display: grid; grid-template-columns: minmax(0, 44rem) minmax(14rem, 17rem); column-gap: clamp(3rem, 6vw, 6rem); align-items: start; }
+  .legal-layout .legal { grid-column: 1; grid-row: 1; }
+  .legal-layout .toc { grid-column: 2; grid-row: 1; position: sticky; top: 6rem; margin: 0; padding-left: var(--s-5); border-left: 1px solid var(--rule); max-height: calc(100vh - 8rem); overflow: auto; }
+  .legal-layout .toc__list { columns: 1; }
+  .legal-layout .toc__list a { font-size: 0.95rem; }
+  .legal-layout .legal__back { display: none; } /* the contents are already in view */
+}
