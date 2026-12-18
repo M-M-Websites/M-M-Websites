@@ -36,7 +36,7 @@ async function test(name, fn) {
 }
 
 /* ---------- static server (serves 404.html with status 404, optional CSP) ---------- */
-const TYPES = { '.html': 'text/html; charset=utf-8', '.css': 'text/css', '.js': 'text/javascript', '.webp': 'image/webp', '.png': 'image/png', '.jpg': 'image/jpeg', '.svg': 'image/svg+xml', '.woff2': 'font/woff2', '.xml': 'application/xml', '.txt': 'text/plain' };
+const TYPES = { '.html': 'text/html; charset=utf-8', '.css': 'text/css', '.js': 'text/javascript', '.webp': 'image/webp', '.png': 'image/png', '.jpg': 'image/jpeg', '.svg': 'image/svg+xml', '.woff2': 'font/woff2', '.xml': 'application/xml', '.txt': 'text/plain', '.webmanifest': 'application/manifest+json' };
 function startServer(withCsp) {
   return new Promise((resolve) => {
     const server = http.createServer((req, res) => {
@@ -877,7 +877,7 @@ async function launch() {
     const { ctx, page } = await openPage(browser, base, { opts: { viewport: { width: 1024, height: 768 }, colorScheme: 'dark' } });
     eq(await page.locator('.qa[open]').count(), 0, 'answers closed on screen');
     await page.evaluate(() => window.dispatchEvent(new Event('beforeprint')));
-    eq(await page.locator('.qa[open]').count(), 12, 'every answer open for printing');
+    eq(await page.locator('.qa[open]').count(), await page.locator('.qa').count(), 'every answer open for printing');
     await page.emulateMedia({ media: 'print', colorScheme: 'dark' });
     for (const sel of ['.masthead', '.footer', '.dock', '#start']) eq(await page.locator(sel).first().evaluate((e) => getComputedStyle(e).display), 'none', `${sel} hidden in print`);
     eq(await page.evaluate(() => getComputedStyle(document.body).backgroundColor), 'rgb(255, 255, 255)', 'white paper');
@@ -965,7 +965,7 @@ async function launch() {
 
   await test('faq: each answer has a Copy link button that copies its own address', async () => {
     const { ctx, page, problems } = await openPage(browser, base, { opts: { viewport: { width: 1024, height: 768 }, permissions: ['clipboard-read', 'clipboard-write'] } });
-    eq(await page.locator('.qa__copy').count(), 12, 'one per answer');
+    eq(await page.locator('.qa__copy').count(), await page.locator('.qa').count(), 'one per answer');
     await page.locator('#faq-own summary').click();
     await page.locator('#faq-own .qa__copy').click();
     await page.locator('#toast').waitFor({ state: 'visible' });
@@ -1021,6 +1021,138 @@ async function launch() {
       await ctx.close();
     }
     assert(/^\s*Cross-Origin-Resource-Policy: same-origin$/m.test(HEADERS), 'Cross-Origin-Resource-Policy set');
+  });
+
+  await test('faq: "Can I see my site before it goes live?" answers from the process, with a link to it', async () => {
+    const { ctx, page } = await openPage(browser, base, { route: '/#faq-preview' });
+    eq(await page.locator('#faq-preview').evaluate((d) => d.open), true, 'deep link opens it');
+    const text = await page.locator('#faq-preview .qa__body').innerText();
+    assert(/review the design/.test(text) && /preview link/.test(text), 'says what the process says');
+    eq(await page.locator('#faq-preview .qa__body a').getAttribute('href'), '#process', 'links to the process');
+    await ctx.close();
+  });
+
+  await test('form: limits on every field, and a counter that appears near the message limit', async () => {
+    const { ctx, page, problems } = await openPage(browser, base);
+    const max = { '#f-name': '100', '#f-business': '120', '#f-email': '254', '#f-phone': '30', '#f-website': '200', '#f-message': '4000' };
+    for (const [sel, n] of Object.entries(max)) eq(await page.locator(sel).getAttribute('maxlength'), n, `${sel} maxlength`);
+    assert(!(await page.locator('#f-message-count').isVisible()), 'counter hidden for short messages');
+    await page.fill('#f-message', 'x'.repeat(3500));
+    assert(await page.locator('#f-message-count').isVisible(), 'counter shows near the limit');
+    eq(await page.locator('#f-message-count').innerText(), '500 characters left', 'remaining');
+    await page.fill('#f-message', 'y'.repeat(4100));
+    eq((await page.inputValue('#f-message')).length, 4000, 'capped at 4000');
+    eq(await page.locator('#f-message-count').innerText(), '0 characters left', 'at the limit');
+    await axe(page, 'message counter');
+    eq(problems.length, 0, `errors: ${problems.join('; ')}`);
+    await ctx.close();
+  });
+
+  await test('form success: the confirmation lists what was sent', async () => {
+    const mock = (r) => r.fulfill({ status: 200, contentType: 'application/json', body: '{"success":"true"}' });
+    const { ctx, page } = await openPage(browser, base, { mock });
+    await fillValid(page);
+    await page.click('#f-submit');
+    await page.locator('#form-done').waitFor({ state: 'visible' });
+    assert(await page.locator('#done-summary').isVisible(), 'summary shown');
+    const rows = await page.$$eval('#done-summary div', (d) => d.map((x) => [x.querySelector('dt').textContent, x.querySelector('dd').textContent]));
+    const got = Object.fromEntries(rows);
+    eq(got.Name, 'Jordan Rivers', 'name'); eq(got.Business, 'Rivers Plumbing', 'business'); eq(got.Email, 'jordan@example.com', 'email');
+    eq(got['What you need'], 'A new website, Booking or quote form', 'needs'); eq(got.Timeline, 'Within a month', 'timeline');
+    await axe(page, 'sent summary');
+    await ctx.close();
+  });
+
+  await test('social cards: locale, image type and image alt text on every page', async () => {
+    for (const route of PAGES) {
+      const html = fs.readFileSync(path.join(ROOT, route === '/' ? 'index.html' : route.slice(1) + 'index.html'), 'utf8');
+      const meta = (k) => (html.match(new RegExp(`<meta (?:property|name)="${k}" content="([^"]*)">`)) || [])[1];
+      eq(meta('og:locale'), 'en_US', `${route} og:locale`);
+      const img = meta('og:image');
+      eq(meta('og:image:type'), img.endsWith('.jpg') ? 'image/jpeg' : 'image/png', `${route} og:image:type`);
+      eq(meta('twitter:image:alt'), meta('og:image:alt'), `${route} twitter:image:alt`);
+      assert(fs.existsSync(path.join(ROOT, new URL(img).pathname)), `${route} og image file exists`);
+    }
+  });
+
+  await test('web app manifest: linked from every page, valid, with real icons (including maskable)', async () => {
+    const m = JSON.parse(fs.readFileSync(path.join(ROOT, 'site.webmanifest'), 'utf8'));
+    eq(m.start_url, '/', 'start_url'); eq(m.name, 'M&M Websites', 'name'); assert(/^#[0-9a-f]{6}$/i.test(m.theme_color), 'theme colour');
+    assert(m.icons.some((i) => i.purpose === 'maskable'), 'maskable icon');
+    for (const i of m.icons) {
+      const file = path.join(ROOT, i.src);
+      assert(fs.existsSync(file), `${i.src} exists`);
+      const png = fs.readFileSync(file);
+      eq(`${png.readUInt32BE(16)}x${png.readUInt32BE(20)}`, i.sizes, `${i.src} is really ${i.sizes}`);
+    }
+    for (const route of [...PAGES, '/thanks/']) {
+      const ctx = await browser.newContext(); const page = await ctx.newPage(); const errs = [];
+      page.on('console', (x) => { if (x.type() === 'error') errs.push(x.text()); });
+      await page.goto(cspBase + route, { waitUntil: 'networkidle' });
+      const href = await page.locator('link[rel="manifest"]').evaluate((l) => l.href);
+      const ok = await page.evaluate(async (u) => (await fetch(u)).ok, href);
+      assert(ok, `${route} manifest loads under the CSP`);
+      eq(errs.length, 0, `${route} errors: ${errs.join('; ')}`);
+      await ctx.close();
+    }
+  });
+
+  await test('csp: frames, workers and media are switched off; the manifest is allowed', async () => {
+    for (const d of ["frame-src 'none'", "worker-src 'none'", "media-src 'none'", "object-src 'none'", "manifest-src 'self'", "frame-ancestors 'none'"]) assert(CSP.includes(d), `CSP has ${d}`);
+  });
+
+  await test('page weight budget: every page stays light (total, requests, scripts, CSS, images)', async () => {
+    for (const route of PAGES) for (const opts of [{ viewport: { width: 390, height: 844 }, isMobile: true }, { viewport: { width: 1440, height: 900 } }]) {
+      const { ctx, page } = await openPage(browser, base, { route, opts });
+      await scrollThrough(page);
+      await page.waitForTimeout(400);
+      const w = await page.evaluate(() => {
+        const nav = performance.getEntriesByType('navigation')[0];
+        const res = performance.getEntriesByType('resource');
+        const kb = (n) => n / 1024;
+        const sum = (f) => kb(res.filter(f).reduce((t, r) => t + r.decodedBodySize, 0));
+        return {
+          total: kb(nav.decodedBodySize + res.reduce((t, r) => t + r.decodedBodySize, 0)), requests: res.length + 1, html: kb(nav.decodedBodySize),
+          js: sum((r) => /\.js(\?|$)/.test(r.name)), css: sum((r) => /\.css(\?|$)/.test(r.name)),
+          maxImg: Math.max(0, ...res.filter((r) => /\.(webp|png|jpe?g|avif)(\?|$)/.test(r.name)).map((r) => kb(r.decodedBodySize))),
+        };
+      });
+      const label = `${route} @${opts.viewport.width}px`;
+      assert(w.total <= 500, `${label} total ${w.total.toFixed(0)} KB > 500 KB`);
+      assert(w.requests <= 20, `${label} ${w.requests} requests > 20`);
+      assert(w.html <= 70, `${label} HTML ${w.html.toFixed(0)} KB > 70 KB`);
+      assert(w.js <= 40, `${label} JavaScript ${w.js.toFixed(0)} KB > 40 KB`);
+      assert(w.css <= 75, `${label} CSS ${w.css.toFixed(0)} KB > 75 KB`);
+      assert(w.maxImg <= 150, `${label} an image is ${w.maxImg.toFixed(0)} KB > 150 KB`);
+      await ctx.close();
+    }
+  });
+
+  await test('case study: structured data dates are real and match the sitemap', async () => {
+    const html = fs.readFileSync(path.join(ROOT, 'work/legendary-detailing/index.html'), 'utf8');
+    const ld = [...html.matchAll(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/g)].map((m) => JSON.parse(m[1])).find((x) => x['@type'] === 'WebPage');
+    assert(/^\d{4}-\d{2}-\d{2}$/.test(ld.datePublished) && /^\d{4}-\d{2}-\d{2}$/.test(ld.dateModified), 'ISO dates');
+    const added = execFileSync('git', ['log', '--diff-filter=A', '--format=%cs', '--', 'work/legendary-detailing/index.html'], { cwd: ROOT, encoding: 'utf8' }).trim().split('\n').pop();
+    eq(ld.datePublished, added, 'datePublished is when the page was added');
+    const sm = fs.readFileSync(path.join(ROOT, 'sitemap.xml'), 'utf8');
+    const lastmod = sm.match(/<loc>[^<]*\/work\/legendary-detailing\/<\/loc>\s*<lastmod>([^<]+)<\/lastmod>/)[1];
+    eq(ld.dateModified, lastmod, 'dateModified matches the sitemap');
+  });
+
+  await test('policy pages: on wide screens the contents sit beside the text and stay in view while scrolling', async () => {
+    const { ctx, page } = await openPage(browser, base, { route: '/terms/', opts: { viewport: { width: 1440, height: 900 } } });
+    eq(await page.locator('.toc').evaluate((t) => getComputedStyle(t).position), 'sticky', 'sticky on desktop');
+    const toc = await page.locator('.toc').boundingBox(); const legal = await page.locator('.legal').boundingBox();
+    assert(toc.x > legal.x + legal.width, 'contents to the right of the text');
+    await page.evaluate(() => window.scrollTo({ top: document.body.scrollHeight * 0.6, behavior: 'instant' }));
+    await page.waitForTimeout(200);
+    const t = await page.locator('.toc').boundingBox();
+    assert(t.y >= 0 && t.y < 900, 'contents still in view after scrolling');
+    await axe(page, 'terms wide');
+    await ctx.close();
+    const phone = await openPage(browser, base, { route: '/terms/', opts: { viewport: { width: 390, height: 844 }, isMobile: true } });
+    eq(await phone.page.locator('.toc').evaluate((t) => getComputedStyle(t).position), 'static', 'in the flow on phones');
+    await phone.ctx.close();
   });
 
   await test('404: unknown address returns the branded page with a way home', async () => {
@@ -1113,7 +1245,8 @@ async function launch() {
     await page.evaluate(() => { location.hash = 'faq-stop'; });
     await page.waitForFunction(() => document.getElementById('faq-stop').open);
     const ids = await page.$$eval('.qa', (q) => q.map((d) => d.id));
-    eq(new Set(ids).size, 12, 'every question has its own id');
+    eq(new Set(ids).size, ids.length, 'every question has its own id');
+    assert(ids.length >= 13, 'all questions present');
     assert(ids.every((i) => /^faq-[a-z-]+$/.test(i)), 'ids are faq-*');
     await ctx.close();
     const d = await openPage(browser, base, { opts: { viewport: { width: 1440, height: 900 } } });

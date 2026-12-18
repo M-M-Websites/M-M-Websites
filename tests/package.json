@@ -4,7 +4,7 @@
   "description": "Regression, accessibility and behavior tests for the M&M Websites site",
   "scripts": {
     "test": "npm run lint && node site.test.cjs",
-    "lint": "cd .. && eslint -c tests/eslint.config.cjs assets/js tests/site.test.cjs && html-validate -c tests/.htmlvalidate.json index.html 404.html thanks/index.html work/legendary-detailing/index.html terms/index.html privacy/index.html refunds/index.html"
+    "lint": "cd .. && stylelint -c tests/.stylelintrc.json \"assets/css/*.css\" && eslint -c tests/eslint.config.cjs assets/js tests/site.test.cjs && html-validate -c tests/.htmlvalidate.json index.html 404.html thanks/index.html work/legendary-detailing/index.html terms/index.html privacy/index.html refunds/index.html"
   },
   "devDependencies": {
     "@eslint/js": "^9.39.5",
@@ -12,6 +12,8 @@
     "eslint": "^9.39.5",
     "globals": "^15.15.0",
     "html-validate": "^9.7.2",
-    "playwright": "^1.48.0"
+    "playwright": "^1.48.0",
+    "stylelint": "^16.26.1",
+    "stylelint-config-recommended": "^14.0.1"
   }
 }
