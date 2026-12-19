@@ -67,6 +67,7 @@ The site is a Cloudflare Worker named `mnm-websites` with Static Assets. The Wor
 
 - `https://mnmwebsitesforyou.com`
 - `https://www.mnmwebsitesforyou.com` (301 to the bare domain, handled in `worker.js`)
+- `/work/` (301 to `/#work`, the Featured work section) and slashless page URLs such as `/privacy` (301 to `/privacy/`; static assets alone would send a temporary 307)
 - Preview: `https://mnm-websites.mnmwebsitesforyou.workers.dev`
 
 Config is in `wrangler.toml` and `worker.js`. `.assetsignore` keeps `tests/`, `scripts/`, the README, Wrangler files and similar off the live site. `_headers` is applied as the Worker's asset headers (HSTS, CSP and caching). The CSP allows the Cloudflare Web Analytics beacon (`static.cloudflareinsights.com` script, `cloudflareinsights.com` reporting). HSTS is `max-age=31536000; includeSubDomains` without `preload`. `CNAME` is only for GitHub Pages and is ignored here.
@@ -105,8 +106,9 @@ One-time setup already done:
 1. **Screenshots:** take them with Playwright at `deviceScaleFactor: 2` (desktop 1440×900, phone 390×844), convert to WebP at a few widths (the Legendary ones are 720/1200/1800 for desktop, 390/780 for phone) and put them in `assets/img/work/<slug>/`.
 2. **Home page card:** in `index.html`, find the `PORTFOLIO PROJECT` comment inside `#work`. Copy the whole `<article class="project">` down to `END PROJECT`, paste it below, and change the name, kind, summary, facts, images, alt text and link. Give its heading a new `id` and update `aria-labelledby` to match.
 3. **Case study page:** copy `work/legendary-detailing/` to `work/<slug>/` and rewrite it. Update the `<title>`, description, canonical, `og:*` tags and breadcrumb data.
-4. **Sitemap:** add the new URL to `sitemap.xml`, and add the route to `PAGES` at the top of `tests/site.test.cjs` so it's tested too.
-5. Describe only what the site actually contains. No invented results.
+4. **Sitemap and tests:** add the new URL to `sitemap.xml` and `llms.txt`, and the route to `PAGES` at the top of `tests/site.test.cjs`. Every `work/*/index.html` is HTML-validated automatically.
+5. **More work:** add a link to the new case study in the "More work" section of every other case study, and give the new page links to all the others. The portfolio test checks the home card, sitemap, `llms.txt`, `PAGES`, the "More work" links, the social card image and the screenshot viewer for every folder in `work/`.
+6. Describe only what the site actually contains. No invented results.
 
 ---
 
@@ -156,7 +158,7 @@ The suite starts its own static server and checks:
 - **Case study:** every screenshot opens full size in a dialog (Escape, Close or a tap outside closes it, focus returns); the Legendary Detailing test count is the checked one.
 - **FAQ:** each answer has a *Copy link to this answer* button.
 - **Form keyboards:** Enter shows *Next*, names get capitals, email and website get no capitals or spellcheck.
-- **worker.js:** `www` redirects to the bare domain for any domain, keeping the path and query (unit-tested with a mock of the assets binding).
+- **worker.js:** `www` redirects to the bare domain for any domain, keeping the path and query; `/work/` goes to Featured work; the trailing-slash redirect is permanent (unit-tested with a mock of the assets binding).
 - **Discovery:** `llms.txt` links every FAQ answer, the sitemap lists the case study screenshots, and the business JSON-LD has a contact point.
 - **Policy pages:** every section ends with *Back to contents*; `Cross-Origin-Resource-Policy: same-origin` is set.
 - **Form extras:** every field has a sensible length limit, a counter appears near the message limit, and the confirmation lists what was sent.
@@ -202,7 +204,7 @@ assets/fonts/                   self-hosted fonts + OFL.txt
 assets/img/                     favicon, touch icon, Open Graph image, case study screenshots
 _headers                        caching + security headers (Netlify, Cloudflare Workers)
 wrangler.toml                   Cloudflare Worker + Static Assets config
-worker.js                       www → bare-domain redirect, then static assets
+worker.js                       www → bare-domain, /work/ and trailing-slash redirects, then static assets
 .assetsignore                   keeps tests, scripts, README and similar off the live site
 robots.txt, sitemap.xml
 scripts/set-domain.sh           switches every absolute URL to the real domain
