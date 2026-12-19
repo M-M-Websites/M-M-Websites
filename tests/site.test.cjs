@@ -873,7 +873,7 @@ async function launch() {
     }
   });
 
-  await test('print: FAQ answers print open, chrome is hidden, light colours even in dark mode, pay link shows its address', async () => {
+  await test('print: FAQ answers print open, chrome is hidden, light colours even in dark mode, both checkout links show their address', async () => {
     const { ctx, page } = await openPage(browser, base, { opts: { viewport: { width: 1024, height: 768 }, colorScheme: 'dark' } });
     eq(await page.locator('.qa[open]').count(), 0, 'answers closed on screen');
     await page.evaluate(() => window.dispatchEvent(new Event('beforeprint')));
@@ -881,7 +881,11 @@ async function launch() {
     await page.emulateMedia({ media: 'print', colorScheme: 'dark' });
     for (const sel of ['.masthead', '.footer', '.dock', '#start']) eq(await page.locator(sel).first().evaluate((e) => getComputedStyle(e).display), 'none', `${sel} hidden in print`);
     eq(await page.evaluate(() => getComputedStyle(document.body).backgroundColor), 'rgb(255, 255, 255)', 'white paper');
-    assert((await page.locator('#pay-link').evaluate((e) => getComputedStyle(e, '::after').content)).includes('buy.stripe.com'), 'checkout address printed');
+    for (const id of ['#pay-link', '#seo-pay-link']) {
+      const after = await page.locator(id).evaluate((e) => { const cs = getComputedStyle(e, '::after'); return { content: cs.content, position: cs.position }; });
+      assert(after.content.includes('buy.stripe.com'), id + ' checkout address printed');
+      eq(after.position, 'static', id + ' address sits under the label instead of over the button edge');
+    }
     await page.emulateMedia({ media: 'screen' });
     await page.evaluate(() => window.dispatchEvent(new Event('afterprint')));
     eq(await page.locator('.qa[open]').count(), 0, 'answers closed again after printing');
@@ -1006,6 +1010,68 @@ async function launch() {
     eq(other.headers.get('location'), 'https://example-studio.com/', 'works for any domain and forces https');
     const ok = await worker.fetch(new Request('https://mnmwebsitesforyou.com/privacy/'), env);
     eq(await ok.text(), 'ok', 'bare domain served'); eq(served.length, 1, 'assets called once');
+  });
+
+  await test('worker.js: /work/ goes to Featured work, and slashless page URLs redirect permanently', async () => {
+    const { pathToFileURL } = require('url');
+    const worker = (await import(pathToFileURL(path.join(ROOT, 'worker.js')).href)).default;
+    const asset = (status, location) => ({ ASSETS: { fetch: async () => new Response(null, { status, headers: location ? { location } : {} }) } });
+    for (const p of ['/work', '/work/']) {
+      const r = await worker.fetch(new Request('https://mnmwebsitesforyou.com' + p), asset(404));
+      eq(r.status, 301, p + ' permanent'); eq(r.headers.get('location'), 'https://mnmwebsitesforyou.com/#work', p + ' target');
+    }
+    const slash = await worker.fetch(new Request('https://mnmwebsitesforyou.com/privacy?x=1'), asset(307, '/privacy/?x=1'));
+    eq(slash.status, 301, 'adding the slash is permanent'); eq(slash.headers.get('location'), 'https://mnmwebsitesforyou.com/privacy/?x=1', 'slash target keeps the query');
+    const other = await worker.fetch(new Request('https://mnmwebsitesforyou.com/a'), asset(307, 'https://elsewhere.example/b/'));
+    eq(other.status, 307, 'any other temporary redirect is left alone');
+    const page = await worker.fetch(new Request('https://mnmwebsitesforyou.com/work/avo-advertising/'), asset(200));
+    eq(page.status, 200, 'case study pages are served as they are');
+  });
+
+  await test('portfolio: every case study is on the home page, sitemap, llms.txt and test routes, and links to the others', async () => {
+    const slugs = fs.readdirSync(path.join(ROOT, 'work')).filter((d) => fs.existsSync(path.join(ROOT, 'work', d, 'index.html'))).sort();
+    assert(slugs.length >= 2, 'case studies found: ' + slugs);
+    const sm = fs.readFileSync(path.join(ROOT, 'sitemap.xml'), 'utf8');
+    const llms = fs.readFileSync(path.join(ROOT, 'llms.txt'), 'utf8');
+    const { ctx, page, problems } = await openPage(browser, base);
+    const cards = await page.$$eval('.project .btn', (as) => as.map((a) => a.getAttribute('href')));
+    for (const slug of slugs) {
+      const url = 'https://mnmwebsitesforyou.com/work/' + slug + '/';
+      assert(PAGES.includes('/work/' + slug + '/'), slug + ' is in PAGES');
+      assert(sm.includes('<loc>' + url + '</loc>'), slug + ' is in the sitemap');
+      assert(llms.includes('(' + url + ')'), slug + ' is in llms.txt');
+      assert(cards.includes('work/' + slug + '/'), slug + ' has a home page card');
+      const html = fs.readFileSync(path.join(ROOT, 'work', slug, 'index.html'), 'utf8');
+      const og = html.match(/<meta property="og:image" content="https:\/\/mnmwebsitesforyou\.com\/([^"]+)">/)[1];
+      assert(fs.existsSync(path.join(ROOT, og)), slug + ' social card image exists: ' + og);
+      const ld = [...html.matchAll(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/g)].map((m) => JSON.parse(m[1])).find((x) => x['@type'] === 'WebPage');
+      const added = execFileSync('git', ['log', '--diff-filter=A', '--format=%cs', '--', 'work/' + slug + '/index.html'], { cwd: ROOT, encoding: 'utf8' }).trim().split('\n').pop();
+      if (added) eq(ld.datePublished, added, slug + ' datePublished is when the page was added');
+      eq(ld.dateModified, sm.match(new RegExp('<loc>' + url.replace(/[.]/g, '\\.') + '</loc>\\s*<lastmod>([^<]+)'))[1], slug + ' dateModified matches the sitemap');
+      await page.goto(base + '/work/' + slug + '/', { waitUntil: 'networkidle' });
+      eq(await page.locator('meta[property="article:published_time"]').getAttribute('content'), ld.datePublished, slug + ' article:published_time');
+      eq(await page.locator('meta[property="article:modified_time"]').getAttribute('content'), ld.dateModified, slug + ' article:modified_time');
+      eq(await page.locator('#nav-list a[aria-current="true"]').innerText(), 'Work', slug + ' nav marks Work');
+      const more = await page.$$eval('.cs-more__link', (as) => as.map((a) => a.getAttribute('href')));
+      eq(JSON.stringify(more.sort()), JSON.stringify(slugs.filter((s) => s !== slug).map((s) => '../' + s + '/')), slug + ' More work links to every other case study');
+      eq(await page.locator('.shot-zoom').count(), await page.locator('.cs-figure img').count(), slug + ' every screenshot opens full size');
+    }
+    await page.locator('.cs-more__link').first().click();
+    await page.waitForLoadState('networkidle');
+    assert(/\/work\/[a-z-]+\/$/.test(page.url()), 'More work link opens a case study');
+    eq(problems.length, 0, `errors: ${problems.join('; ')}`);
+    await ctx.close();
+  });
+
+  await test('faq: "Can I see websites you\'ve built?" names the real portfolio and links each case study', async () => {
+    const { ctx, page } = await openPage(browser, base, { route: '/#faq-work' });
+    eq(await page.locator('#faq-work').evaluate((d) => d.open), true, 'deep link opens it');
+    const links = await page.$$eval('#faq-work .qa__body a', (as) => as.map((a) => a.getAttribute('href')));
+    eq(JSON.stringify(links), JSON.stringify(['#work', 'work/legendary-detailing/', 'work/avo-advertising/']), 'links');
+    const names = (await page.locator('.project__name').allInnerTexts()).map((t) => t.trim());
+    const text = await page.locator('#faq-work .qa__body').innerText();
+    for (const n of names) assert(text.includes(n), 'answer names ' + n);
+    await ctx.close();
   });
 
   await test('discovery: llms.txt links every FAQ answer, the sitemap lists real case study images, JSON-LD has a contact point', async () => {
@@ -1178,7 +1244,7 @@ async function launch() {
     const broken = await page.evaluate(() => [...document.styleSheets].length);
     assert(broken >= 1, 'stylesheet loaded on a nested path');
     const popular = await page.$$eval('.lost__links a', (as) => as.map((a) => a.getAttribute('href')));
-    for (const h of ['/#pricing', '/work/legendary-detailing/', '/#seo', '/#faq', PORTAL_LINK]) assert(popular.includes(h), `404 links to ${h}`);
+    for (const h of ['/#pricing', '/work/legendary-detailing/', '/work/avo-advertising/', '/#seo', '/#faq', PORTAL_LINK]) assert(popular.includes(h), `404 links to ${h}`);
     for (const h of popular.filter((x) => x.startsWith('/'))) eq((await page.request.get(base + h.split('#')[0])).status(), 200, `404 link ${h} loads`);
     await axe(page, '404');
     await page.click('text=Go to the home page');
@@ -1202,6 +1268,8 @@ async function launch() {
     }
     const sm = fs.readFileSync(path.join(ROOT, 'sitemap.xml'), 'utf8');
     assert(!sm.includes('/thanks/'), 'thank-you page stays out of the sitemap');
+    const thanks = fs.readFileSync(path.join(ROOT, 'thanks/index.html'), 'utf8');
+    for (const slug of fs.readdirSync(path.join(ROOT, 'work'))) assert(thanks.includes('href="/work/' + slug + '/"'), 'thank-you page links to ' + slug);
   });
 
   await test('form helpers: a typed draft survives a reload, can be cleared, and is gone after sending', async () => {
@@ -1228,7 +1296,7 @@ async function launch() {
     await page.locator('#form-done').waitFor({ state: 'visible' });
     eq(await page.evaluate(() => sessionStorage.getItem('mm-project-draft')), null, 'draft removed once sent');
     const next = await page.$$eval('.done__next a', (as) => as.map((a) => a.getAttribute('href')));
-    assert(next.includes('#pricing') && next.includes('work/legendary-detailing/'), 'next steps after sending: ' + next);
+    assert(next.includes('#pricing') && next.includes('#work'), 'next steps after sending: ' + next);
     assert(/mnmwebsitesforyou@gmail\.com/.test(await page.locator('#form-done').innerText()), 'says where the reply comes from');
     eq(problems.length, 0, `errors: ${problems.join('; ')}`);
     await ctx.close();

@@ -54,8 +54,21 @@ Each daily improvement run lists what it changed here, so later runs don't repea
 9. The case study's JSON-LD has `datePublished` (when the page was added, from git) and `dateModified` (kept equal to the sitemap date by a test).
 10. Terms, Privacy and Refunds: on screens 1100px and wider the contents sit in a sticky column beside the text (the "Back to contents" links show on phones only).
 
-Ideas not done yet: a print stylesheet check for the pricing card.
 
 ## 2026-12-19: AVO Advertising added to the portfolio
 
 Michael confirmed AVO Advertising should be featured, and on 2026-12-19 confirmed AVO agreed to be featured. Added the case study at `work/avo-advertising/` (facts from `clients/avo-advertising` only, Lighthouse measured locally, screenshots at 2x), the second project card in Featured work, a sitemap entry with images, and the page to the test routes. Also fixed a regression from Dec 18: `media-src 'none'` in `_headers` blocked the AVO reel video on the `/clients/avo-advertising/` preview; it is now `media-src 'self'`, with a test that fails if `'none'` comes back while client previews ship video.
+
+## 2026-12-19 (daily run)
+
+1. `/work/` (and `/work`) returned 404; it now redirects (301) to the Featured work section. People and crawlers try it because the case study breadcrumbs say Work.
+2. Slashless page URLs (`/privacy`, `/terms`, `/work/avo-advertising`) were sent to the slash URL with a temporary 307 by static assets; `worker.js` now makes it a permanent 301, so search engines keep one URL. Unit-tested.
+3. Each case study ends with "More work": a screenshot and link to every other case study, before the closing call to action.
+4. The 404 and thank-you pages link to both case studies (they only listed Legendary Detailing).
+5. The form confirmation's "while you wait" link goes to Featured work (both projects) instead of one case study.
+6. New FAQ "Can I see websites you've built?" naming the two real client sites with links to each case study, with its JSON-LD twin and an `llms.txt` link.
+7. A portfolio test checks, for every folder in `work/`, the home card, sitemap, `llms.txt`, `PAGES`, the "More work" links, the social card image, the screenshot viewer and the structured-data dates. HTML validation covers `work/*/index.html` automatically. The add-a-project steps in the README and the `index.html` comment are updated.
+8. On case study pages the header's "Work" link is marked as the current section (`aria-current`), with the same red underline as the home page's section highlight.
+9. Case study social cards carry `article:published_time` and `article:modified_time`, matching the JSON-LD dates (tested).
+10. Print check of the pricing card (the idea left from Dec 18): the checkout address printed on top of the button's edge, and the SEO checkout link printed no address. Both now print their address on its own line under the label (tested).
+
