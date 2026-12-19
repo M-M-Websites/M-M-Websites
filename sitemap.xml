@@ -2,7 +2,7 @@
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:image="http://www.google.com/schemas/sitemap-image/1.1">
   <url>
     <loc>https://mnmwebsitesforyou.com/</loc>
-    <lastmod>2026-12-18</lastmod>
+    <lastmod>2026-12-19</lastmod>
   </url>
   <url>
     <loc>https://mnmwebsitesforyou.com/work/legendary-detailing/</loc>
@@ -13,6 +13,15 @@
     <image:image><image:loc>https://mnmwebsitesforyou.com/assets/img/work/legendary-detailing/booking-form-1254.webp</image:loc></image:image>
     <image:image><image:loc>https://mnmwebsitesforyou.com/assets/img/work/legendary-detailing/desktop-services-1800.webp</image:loc></image:image>
     <image:image><image:loc>https://mnmwebsitesforyou.com/assets/img/work/legendary-detailing/desktop-gallery-1800.webp</image:loc></image:image>
+  </url>
+  <url>
+    <loc>https://mnmwebsitesforyou.com/work/avo-advertising/</loc>
+    <lastmod>2026-12-19</lastmod>
+    <image:image><image:loc>https://mnmwebsitesforyou.com/assets/img/work/avo-advertising/desktop-home-1800.webp</image:loc></image:image>
+    <image:image><image:loc>https://mnmwebsitesforyou.com/assets/img/work/avo-advertising/phone-home-780.webp</image:loc></image:image>
+    <image:image><image:loc>https://mnmwebsitesforyou.com/assets/img/work/avo-advertising/phone-prices-780.webp</image:loc></image:image>
+    <image:image><image:loc>https://mnmwebsitesforyou.com/assets/img/work/avo-advertising/desktop-prices-1800.webp</image:loc></image:image>
+    <image:image><image:loc>https://mnmwebsitesforyou.com/assets/img/work/avo-advertising/desktop-services-1800.webp</image:loc></image:image>
   </url>
   <url>
     <loc>https://mnmwebsitesforyou.com/terms/</loc>

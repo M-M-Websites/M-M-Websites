@@ -28,6 +28,7 @@
 ## Work
 
 - [Legendary Detailing case study](https://mnmwebsitesforyou.com/work/legendary-detailing/): a mobile-first site for a mobile auto detailer in Memphis, TN, with a two-step booking request form and a live price estimate.
+- [AVO Advertising case study](https://mnmwebsitesforyou.com/work/avo-advertising/): a 3D, motion-rich site for a creative studio in the United States that makes AI video, graphics and promotional content, with a price card and a request button for every service.
 
 ## Pages
 

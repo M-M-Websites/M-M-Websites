@@ -3,7 +3,7 @@
 The studio website for **M&M Websites**, a small web design studio that designs and hand-builds fast, mobile-first websites for local service businesses: detailers, trades, salons, restaurants and similar.
 
 - **Stack:** hand-written HTML, CSS and vanilla JavaScript. No framework, no build step. Live as a Cloudflare Worker with Static Assets (`mnm-websites`). Wrangler can deploy it; Netlify still works as an alternative.
-- **Pages:** home (`index.html`), the Legendary Detailing case study (`work/legendary-detailing/`), the Terms of Service (`terms/`), Privacy Policy (`privacy/`) and Refund and Cancellation Policy (`refunds/`) pages, and a branded `404.html`.
+- **Pages:** home (`index.html`), the Legendary Detailing and AVO Advertising case studies (`work/legendary-detailing/`, `work/avo-advertising/`), the Terms of Service (`terms/`), Privacy Policy (`privacy/`) and Refund and Cancellation Policy (`refunds/`) pages, and a branded `404.html`.
 - **Quality:** Stylelint, ESLint and HTML validation, then a 65-test Playwright + axe-core suite, all passing. Lighthouse 100 for Accessibility, Best Practices and SEO on every page, mobile and desktop (see *Testing*).
 
 ---
@@ -189,6 +189,7 @@ Mobile uses Lighthouse's simulated slow 4G. Real-world numbers depend on the hos
 ```
 index.html                      home page
 work/legendary-detailing/       case study
+work/avo-advertising/           case study
 terms/, privacy/, refunds/      Terms of Service, Privacy Policy, Refund and Cancellation Policy
 favicon.ico                     16/32/48px icon made from assets/img/favicon.svg
 404.html                        branded not-found page with links to popular pages (root-relative paths)

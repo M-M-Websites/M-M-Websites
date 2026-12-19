@@ -54,4 +54,8 @@ Each daily improvement run lists what it changed here, so later runs don't repea
 9. The case study's JSON-LD has `datePublished` (when the page was added, from git) and `dateModified` (kept equal to the sitemap date by a test).
 10. Terms, Privacy and Refunds: on screens 1100px and wider the contents sit in a sticky column beside the text (the "Back to contents" links show on phones only).
 
-Ideas not done yet: add AVO Advertising (live at avoad.com) to Featured work once Michael confirms it's a paying client and the live site is current; a print stylesheet check for the pricing card.
+Ideas not done yet: a print stylesheet check for the pricing card.
+
+## 2026-12-19: AVO Advertising added to the portfolio
+
+Michael confirmed AVO Advertising should be featured. Added the case study at `work/avo-advertising/` (facts from `clients/avo-advertising` only, Lighthouse measured locally, screenshots at 2x), the second project card in Featured work, a sitemap entry with images, and the page to the test routes. Also fixed a regression from Dec 18: `media-src 'none'` in `_headers` blocked the AVO reel video on the `/clients/avo-advertising/` preview; it is now `media-src 'self'`, with a test that fails if `'none'` comes back while client previews ship video.

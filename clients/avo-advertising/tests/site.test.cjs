@@ -64,7 +64,7 @@ const decode = (s) => s.replace(/&amp;/g, '&').replace(/&#x27;|&#39;/g, "'").rep
   async function open(route, opts = {}) {
     const ctx = await browser.newContext({ viewport: { width: opts.w || 1440, height: opts.h || 900 }, isMobile: !!opts.mobile, hasTouch: !!opts.mobile, reducedMotion: opts.reduced ? 'reduce' : 'no-preference' });
     const page = await ctx.newPage(); const problems = []; const requests = [];
-    page.on('console', (m) => { if (m.type() === 'error' || m.type() === 'warning') problems.push('console ' + m.type() + ': ' + m.text()); });
+    page.on('console', (m) => { if ((m.type() === 'error' || m.type() === 'warning') && !/GL Driver Message/.test(m.text())) problems.push('console ' + m.type() + ': ' + m.text()); }); // GPU driver performance notes from software WebGL are not page errors
     page.on('pageerror', (e) => problems.push('pageerror: ' + e.message));
     page.on('requestfailed', (r) => { const f = r.failure() && r.failure().errorText; if (!/ERR_ABORTED/.test(f || '')) problems.push('failed: ' + r.url() + ' ' + f); });
     page.on('response', (r) => { if (r.status() >= 400 && !(opts.allow404 && r.url().split('?')[0] === URL0 + route)) problems.push(r.status() + ' ' + r.url()); });

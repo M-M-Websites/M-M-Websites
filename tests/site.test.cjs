@@ -19,7 +19,7 @@ const HEADERS = fs.readFileSync(path.join(ROOT, '_headers'), 'utf8');
 const CSP = (HEADERS.match(/Content-Security-Policy:\s*(.+)/) || [])[1];
 const PERMISSIONS = (HEADERS.match(/Permissions-Policy:\s*(.+)/) || [])[1];
 const SITE = (fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8').match(/<link rel="canonical" href="([^"]+)"/) || [])[1];
-const PAGES = ['/', '/work/legendary-detailing/', '/terms/', '/privacy/', '/refunds/'];
+const PAGES = ['/', '/work/legendary-detailing/', '/work/avo-advertising/', '/terms/', '/privacy/', '/refunds/'];
 const PAY_LINK = 'https://buy.stripe.com/aFa6oGcdibNs7tHbfEaEE01';
 const SEO_LINK = 'https://buy.stripe.com/8x2eVc5OU8Bg9BP1F4aEE02';
 const PRICES = ['$1,074.98', '$249.99', '$74.99', '$999.99'];
@@ -210,8 +210,8 @@ async function launch() {
     for (const sel of ['#direct', '#footer-contact']) assert(await page.locator(sel).isVisible(), `${sel} should be visible when email is set`);
     assert(!(await page.locator('#form-offline').isVisible()), 'form should show as connected');
     eq((await page.locator('#f-submit').innerText()).trim(), 'Send project details', 'submit label when connected');
-    eq(await page.locator('.project').count(), 1, 'exactly one portfolio project');
-    eq((await page.locator('.project__name').innerText()).trim(), 'Legendary Detailing', 'portfolio project');
+    eq(JSON.stringify((await page.locator('.project__name').allInnerTexts()).map((t) => t.trim())), JSON.stringify(['Legendary Detailing', 'AVO Advertising']), 'the two real portfolio projects, in order');
+    for (const a of await page.locator('.project').all()) eq((await page.locator('#' + await a.getAttribute('aria-labelledby')).count()), 1, 'each project is labelled by its own heading');
     const ld = JSON.parse(await page.locator('#org-jsonld').textContent());
     eq(ld['@type'], 'ProfessionalService', 'JSON-LD type');
     eq(ld.name, 'M&M Websites', 'JSON-LD name');
@@ -963,6 +963,17 @@ async function launch() {
     assert(!/24-test/.test(body), 'old count gone');
   });
 
+  await test('case study: AVO Advertising states only measured, dated facts and none of AVO\'s prices', async () => {
+    const body = fs.readFileSync(path.join(ROOT, 'work/avo-advertising/index.html'), 'utf8');
+    assert(body.includes('a regression suite of 33 tests (as of December 2026)'), 'test count with its date');
+    assert(body.includes('In our latest Lighthouse runs (December 2026)'), 'Lighthouse scores are dated');
+    const text = body.replace(/<script[\s\S]*?<\/script>/g, '').replace(/<[^>]+>/g, ' ');
+    eq(JSON.stringify([...new Set(text.match(/\$\s?\d[\d,.]*/g) || [])].sort()), JSON.stringify(['$74.99', '$999.99']), 'only M&M prices in the text');
+    const ld = [...body.matchAll(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/g)].map((m) => JSON.parse(m[1]));
+    const sm = fs.readFileSync(path.join(ROOT, 'sitemap.xml'), 'utf8').match(/work\/avo-advertising\/<\/loc>\s*<lastmod>([^<]+)/)[1];
+    eq(ld.find((x) => x['@type'] === 'WebPage').dateModified, sm, 'dateModified matches the sitemap');
+  });
+
   await test('faq: each answer has a Copy link button that copies its own address', async () => {
     const { ctx, page, problems } = await openPage(browser, base, { opts: { viewport: { width: 1024, height: 768 }, permissions: ['clipboard-read', 'clipboard-write'] } });
     eq(await page.locator('.qa__copy').count(), await page.locator('.qa').count(), 'one per answer');
@@ -1097,8 +1108,11 @@ async function launch() {
     }
   });
 
-  await test('csp: frames, workers and media are switched off; the manifest is allowed', async () => {
-    for (const d of ["frame-src 'none'", "worker-src 'none'", "media-src 'none'", "object-src 'none'", "manifest-src 'self'", "frame-ancestors 'none'"]) assert(CSP.includes(d), `CSP has ${d}`);
+  await test('csp: frames and workers are switched off, media only from this site, the manifest allowed', async () => {
+    for (const d of ["frame-src 'none'", "worker-src 'none'", "media-src 'self'", "object-src 'none'", "manifest-src 'self'", "frame-ancestors 'none'"]) assert(CSP.includes(d), `CSP has ${d}`);
+    // the same CSP covers the client previews under /clients/, and some of them play their own video
+    const videos = execFileSync('git', ['ls-files', 'clients/*.webm', 'clients/*.mp4'], { cwd: ROOT, encoding: 'utf8' }).trim();
+    if (videos) assert(!/media-src 'none'/.test(CSP), 'media-src must allow same-origin video while client previews use it');
   });
 
   await test('page weight budget: every page stays light (total, requests, scripts, CSS, images)', async () => {
