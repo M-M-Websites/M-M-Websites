@@ -83,6 +83,7 @@
       { "@type": "Question", "name": "How can I pay?", "acceptedAnswer": { "@type": "Answer", "text": "By credit or debit card, Apple Pay or Link, on Stripe’s secure checkout. You’ll accept our Terms of Service at checkout, and Stripe emails you a receipt for every payment." } },
       { "@type": "Question", "name": "How long does it take?", "acceptedAnswer": { "@type": "Answer", "text": "It depends on the number of pages, the features and how quickly content like photos and service lists comes together. You’ll get a timeline after our first conversation, and the process above shows each step." } },
       { "@type": "Question", "name": "Can I see my site before it goes live?", "acceptedAnswer": { "@type": "Answer", "text": "Yes. You review the design and ask for changes before we build it, and you get a preview link to check the finished site before anything goes live. Every step is in How a project runs." } },
+      { "@type": "Question", "name": "Can I see websites you’ve built?", "acceptedAnswer": { "@type": "Answer", "text": "Yes. Featured work shows the real client sites we’ve built: Legendary Detailing, a mobile auto detailer in Memphis, TN, and AVO Advertising, a creative studio in the United States. Each has a case study with screenshots and what we built." } },
       { "@type": "Question", "name": "Do I own the website?", "acceptedAnswer": { "@type": "Answer", "text": "No. The website, its code, the hosting and the domain belong to M&M Websites, and they can’t be transferred or handed to someone else. Your monthly plan is what keeps the site online and up to date. Your own logo, photos and words stay yours." } },
       { "@type": "Question", "name": "What happens if I stop paying?", "acceptedAnswer": { "@type": "Answer", "text": "If the monthly plan is cancelled or payments stop, the site is taken offline and is no longer public, the domain is paused, and updates stop. There’s no access to the code after that. If a monthly payment fails, Stripe automatically tries again, so you have time to update your card in Manage billing." } },
       { "@type": "Question", "name": "How do I update my card, see receipts or cancel?", "acceptedAnswer": { "@type": "Answer", "text": "Use Manage billing and sign in with the email you paid with. Stripe sends you a one-time sign-in link, then you can update your payment details and see past payments. You can also email us at mnmwebsitesforyou@gmail.com to cancel or for help." } },
@@ -234,7 +235,9 @@
                matching "END PROJECT" comment), paste it below, and change
                the name, kind, summary, facts, images and links. Then copy
                work/legendary-detailing/ to work/<new-slug>/ for its case
-               study page and add that URL to sitemap.xml.
+               study page, add it to sitemap.xml, llms.txt, PAGES in
+               tests/site.test.cjs and the "More work" list of every other
+               case study. The portfolio test fails until all are done.
                ============================================================ -->
           <article class="project" aria-labelledby="p-legendary">
             <a class="project__media" href="work/legendary-detailing/" tabindex="-1" aria-hidden="true">
@@ -500,6 +503,10 @@
             <summary>Can I see my site before it goes live?</summary>
             <div class="qa__body"><p>Yes. You review the design and ask for changes before we build it, and you get a preview link to check the finished site before anything goes live. Every step is in <a class="hit" href="#process">How a project runs</a>.</p></div>
           </details>
+          <details class="qa" id="faq-work">
+            <summary>Can I see websites you’ve built?</summary>
+            <div class="qa__body"><p>Yes. <a class="hit" href="#work">Featured work</a> shows the real client sites we’ve built: <a class="hit" href="work/legendary-detailing/">Legendary Detailing</a>, a mobile auto detailer in Memphis, TN, and <a class="hit" href="work/avo-advertising/">AVO Advertising</a>, a creative studio in the United States. Each has a case study with screenshots and what we built.</p></div>
+          </details>
           <details class="qa" id="faq-own">
             <summary>Do I own the website?</summary>
             <div class="qa__body"><p>No. The website, its code, the hosting and the domain belong to M&amp;M Websites, and they can’t be transferred or handed to someone else. Your monthly plan is what keeps the site online and up to date. Your own logo, photos and words stay yours.</p></div>
@@ -644,7 +651,7 @@
             <dl class="done__summary" id="done-summary" hidden></dl>
             <ul class="done__next">
               <li>Our reply comes from <strong>mnmwebsitesforyou@gmail.com</strong>. If it isn’t in your inbox, check spam or promotions.</li>
-              <li>While you wait, see <a class="hit" href="#pricing">exactly what the price includes</a> or <a class="hit" href="work/legendary-detailing/">how we built Legendary Detailing</a>.</li>
+              <li>While you wait, see <a class="hit" href="#pricing">exactly what the price includes</a> or <a class="hit" href="#work">the sites we’ve built</a>.</li>
             </ul>
           </div>
         </div>

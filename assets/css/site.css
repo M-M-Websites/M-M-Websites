@@ -616,6 +616,18 @@ fieldset.field { border: 0; padding: 0; margin: 0; }
 .cs-phones .cs-figure img { border-radius: 14px; border: 5px solid #16171b; box-shadow: var(--e-3); }
 .cs-form-shot { max-width: 520px; }
 .cs-note { margin-top: var(--s-5); font-size: 0.95rem; color: var(--muted); max-width: 36rem; }
+/* More work: each case study links to the others */
+.cs-more__link { display: grid; gap: var(--s-4); max-width: 34rem; margin-top: var(--s-5); text-decoration: none; color: inherit; }
+@media (min-width: 760px) { .cs-more__link { grid-template-columns: 240px 1fr; align-items: center; gap: var(--s-6); max-width: 46rem; } }
+.cs-more__link img { width: 100%; height: auto; border-radius: var(--r-s); box-shadow: 0 0 0 1px var(--rule), var(--e-1); transition: transform var(--t-base) var(--ease); }
+.cs-more__text { display: grid; gap: var(--s-1); }
+.cs-more__kind { font-family: var(--mono); font-size: 0.78rem; color: var(--muted); }
+.cs-more__name { font-size: clamp(1.5rem, 2.4vw, 2rem); font-weight: 700; letter-spacing: -0.03em; line-height: 1.1; }
+.cs-more__go { margin-top: var(--s-2); font-weight: 600; color: var(--red-ink); text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 0.2em; }
+@media (hover: hover) and (pointer: fine) {
+  .cs-more__link:hover img { transform: translateY(-3px); }
+  .cs-more__link:hover .cs-more__go { text-decoration-thickness: 2px; }
+}
 .cs-cta { background: var(--band); color: var(--on-band); padding: clamp(3.5rem, 8vw, 6rem) 0; }
 .cs-cta h2 { font-size: clamp(2rem, 4.4vw, 3.6rem); letter-spacing: -0.035em; max-width: 18ch; }
 .cs-cta p { margin-top: var(--s-4); color: var(--on-band-muted); max-width: 34rem; }
@@ -729,7 +741,9 @@ fieldset.field { border: 0; padding: 0; margin: 0; }
   /* policy pages: show where each link goes */
   .legal a[href^="http"]::after, .legal a[href^="mailto:"]::after { content: " (" attr(href) ")"; font-size: 0.85em; word-break: break-all; }
   .legal a[href^="mailto:"]::after { content: ""; }
-  #pay-link::after { content: " (" attr(href) ")"; font-size: 0.75em; font-weight: 400; }
+  /* checkout links print their address on its own line under the label (the button's tap-area pseudo is absolutely placed on screen) */
+  #pay-link, #seo-pay-link { flex-wrap: wrap; row-gap: 0.15rem; height: auto; padding-block: 0.5rem; }
+  #pay-link::after, #seo-pay-link::after { content: "(" attr(href) ")"; position: static; inset: auto; flex-basis: 100%; text-align: center; font-size: 0.75em; font-weight: 400; word-break: break-all; }
 }
 
 /* ---------- more contrast when the system asks for it ---------- */

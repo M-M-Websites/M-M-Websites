@@ -51,6 +51,7 @@ Each answer has its own link:
 - [How can I pay?](https://mnmwebsitesforyou.com/#faq-pay)
 - [How long does it take?](https://mnmwebsitesforyou.com/#faq-time)
 - [Can I see my site before it goes live?](https://mnmwebsitesforyou.com/#faq-preview)
+- [Can I see websites you’ve built?](https://mnmwebsitesforyou.com/#faq-work)
 - [Do I own the website?](https://mnmwebsitesforyou.com/#faq-own)
 - [What happens if I stop paying?](https://mnmwebsitesforyou.com/#faq-stop)
 - [How do I update my card, see receipts or cancel?](https://mnmwebsitesforyou.com/#faq-billing)
