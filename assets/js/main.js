@@ -434,6 +434,28 @@
   })();
   form.addEventListener('input', saveDraft);
   form.addEventListener('change', saveDraft);
+
+  /* A link can say what the visitor came for: links with data-need tick that choice, and ?need=<key>
+     (from another page or an email, like /?need=seo#start) does the same on arrival. Only ticks, never unticks. */
+  function tickNeed(key) {
+    var c = typeof key === 'string' && /^[a-z-]{1,20}$/.test(key) && $('input[name="needs"][data-key="' + key + '"]', form);
+    if (!c || c.checked) return;
+    c.checked = true;
+    saveDraft();
+    if (needsSet.getAttribute('aria-invalid') === 'true') validateNeeds();
+  }
+  try { tickNeed(new URLSearchParams(location.search).get('need')); } catch (e) { /* old browser: nothing to tick */ }
+  $$('a[data-need]').forEach(function (a) { a.addEventListener('click', function () { tickNeed(a.getAttribute('data-need')); }); });
+
+  /* Warm up the connection to the form service the first time someone starts the form, so sending is quicker */
+  if (connected) {
+    form.addEventListener('focusin', function warm() {
+      form.removeEventListener('focusin', warm);
+      if ($('link[rel="preconnect"][href="https://formsubmit.co"]')) return;
+      var l = document.createElement('link'); l.rel = 'preconnect'; l.href = 'https://formsubmit.co'; l.crossOrigin = 'anonymous';
+      document.head.appendChild(l);
+    });
+  }
   var clearBtn = $('#form-clear');
   if (clearBtn) clearBtn.addEventListener('click', function () {
     form.reset();
