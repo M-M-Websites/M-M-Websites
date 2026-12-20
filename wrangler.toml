@@ -11,6 +11,12 @@ routes = [
   { pattern = "www.mnmwebsitesforyou.com", custom_domain = true },
 ]
 
+# Workers Logs: requests and errors are kept for a few days in the Cloudflare dashboard
+# (Workers & Pages > mnm-websites > Logs), so problems on the live site can be looked up.
+[observability]
+enabled = true
+head_sampling_rate = 1
+
 [assets]
 directory = "./"
 binding = "ASSETS"

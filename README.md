@@ -67,6 +67,7 @@ The site is a Cloudflare Worker named `mnm-websites` with Static Assets. The Wor
 
 - `https://mnmwebsitesforyou.com`
 - `https://www.mnmwebsitesforyou.com` (301 to the bare domain, handled in `worker.js`)
+- Short links: `/pricing`, `/seo`, `/services`, `/process`, `/faq`, `/contact` and `/start` (301 to their home page section), and `/billing` (302 to Manage billing, the Stripe Customer Portal)
 - `/work/` (301 to `/#work`, the Featured work section) and slashless page URLs such as `/privacy` (301 to `/privacy/`; static assets alone would send a temporary 307)
 - Preview: `https://mnm-websites.mnmwebsitesforyou.workers.dev`
 
@@ -158,7 +159,7 @@ The suite starts its own static server and checks:
 - **Case study:** every screenshot opens full size in a dialog (Escape, Close or a tap outside closes it, focus returns); the Legendary Detailing test count is the checked one.
 - **FAQ:** each answer has a *Copy link to this answer* button.
 - **Form keyboards:** Enter shows *Next*, names get capitals, email and website get no capitals or spellcheck.
-- **worker.js:** `www` redirects to the bare domain for any domain, keeping the path and query; `/work/` goes to Featured work; the trailing-slash redirect is permanent (unit-tested with a mock of the assets binding).
+- **worker.js:** `www` redirects to the bare domain for any domain, keeping the path and query; `/work/` and the short links (`/pricing`, `/seo`, `/contact`...) go to their sections and `/billing` to Manage billing; the trailing-slash redirect is permanent (unit-tested with a mock of the assets binding).
 - **Discovery:** `llms.txt` links every FAQ answer, the sitemap lists the case study screenshots, and the business JSON-LD has a contact point.
 - **Policy pages:** every section ends with *Back to contents*; `Cross-Origin-Resource-Policy: same-origin` is set.
 - **Form extras:** every field has a sensible length limit, a counter appears near the message limit, and the confirmation lists what was sent.
