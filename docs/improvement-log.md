@@ -72,3 +72,16 @@ Michael confirmed AVO Advertising should be featured, and on 2026-12-19 confirme
 9. Case study social cards carry `article:published_time` and `article:modified_time`, matching the JSON-LD dates (tested).
 10. Print check of the pricing card (the idea left from Dec 18): the checkout address printed on top of the button's edge, and the SEO checkout link printed no address. Both now print their address on its own line under the label (tested).
 
+## 2026-12-20
+
+1. The project form's "What do you need?" list has an "SEO optimization" choice. SEO is the lead service, but there was no way to ask for it in the form.
+2. Links can pre-tick what a visitor came for: the SEO card has "Questions about SEO first? Tell us about your business", which ticks SEO, and `/?need=seo#start` (or `need=website`) does the same from emails or other pages. Links only tick, never untick, and the choice is kept in the draft.
+3. Short links: `/pricing`, `/seo`, `/services`, `/process`, `/faq`, `/contact` and `/start` go to their home page section (301) instead of the 404 page, and `/billing` goes to Manage billing (302). Easy to say on a call or put in an email. Unit-tested.
+4. The two "Read the case study" buttons on the home page have unique names for screen readers ("Read the case study: Legendary Detailing"); the visible words come first.
+5. `max-image-preview:large` on every indexable page, so Google may show the real screenshots as large previews.
+6. The first time someone clicks into the form, the browser connects to FormSubmit early, so pressing Send is quicker. Nothing is sent until they press Send.
+7. Workers Logs are on (`[observability]` in `wrangler.toml`), so errors on the live site can be looked up in the Cloudflare dashboard.
+8. The web app manifest has shortcuts: Start a project, Pricing, SEO services and the FAQ.
+9. Terms, Privacy and Refunds: "Last updated" is a `<time>` element, and each page has WebPage structured data with that date as `dateModified`. No legal wording changed.
+10. Case studies show "Published ... · Updated ..." under the introduction, matching their structured data and social card dates (tested).
+

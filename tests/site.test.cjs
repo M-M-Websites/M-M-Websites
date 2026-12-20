@@ -990,6 +990,98 @@ async function launch() {
     await ctx.close();
   });
 
+  await test('worker.js: short links go to their sections and /billing to Manage billing', async () => {
+    const { pathToFileURL } = require('url');
+    const worker = (await import(pathToFileURL(path.join(ROOT, 'worker.js')).href)).default;
+    const env = { ASSETS: { fetch: async () => new Response('page', { status: 200 }) } };
+    const home = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
+    const map = { work: 'work', pricing: 'pricing', seo: 'seo', services: 'services', process: 'process', faq: 'faq', contact: 'start', start: 'start' };
+    for (const [p, id] of Object.entries(map)) {
+      assert(home.includes(`id="${id}"`), `#${id} exists on the home page`);
+      for (const path2 of ['/' + p, '/' + p + '/']) {
+        const r = await worker.fetch(new Request('https://mnmwebsitesforyou.com' + path2), env);
+        eq(r.status, 301, path2 + ' permanent'); eq(r.headers.get('location'), 'https://mnmwebsitesforyou.com/#' + id, path2 + ' target');
+      }
+    }
+    const bill = await worker.fetch(new Request('https://mnmwebsitesforyou.com/billing'), env);
+    eq(bill.status, 302, '/billing is temporary (the address is Stripe\'s)'); eq(bill.headers.get('location'), PORTAL_LINK, '/billing goes to Manage billing');
+    for (const p of ['/pricing/extra', '/assets/css/site.css', '/terms/']) eq(await (await worker.fetch(new Request('https://mnmwebsitesforyou.com' + p), env)).text(), 'page', p + ' served as it is');
+  });
+
+  await test('form: SEO can be asked for, and links pre-tick what the visitor came for', async () => {
+    const { ctx, page, problems } = await openPage(browser, base, { route: '/?need=seo#start' });
+    assert(await page.locator('input[name="needs"][value="SEO optimization"]').isChecked(), '?need=seo ticks SEO optimization');
+    eq(await page.locator('input[name="needs"]:checked').count(), 1, 'nothing else ticked');
+    await page.goto(base + '/?need=nope#start', { waitUntil: 'networkidle' });
+    await page.evaluate(() => sessionStorage.clear());
+    await page.goto(base + '/?need=%22%5D,a#start', { waitUntil: 'networkidle' });
+    eq(await page.locator('input[name="needs"]:checked').count(), 0, 'unknown or odd keys tick nothing');
+    await page.locator('#seo [data-need="seo"]').click();
+    await page.waitForTimeout(300);
+    assert(await page.locator('input[name="needs"][data-key="seo"]').isChecked(), 'the SEO card link ticks SEO');
+    await page.locator('input[name="needs"][data-key="seo"]').uncheck();
+    await page.locator('input[name="needs"][value="A new website"]').check();
+    await page.locator('#seo [data-need="seo"]').click();
+    assert(await page.locator('input[name="needs"][value="A new website"]').isChecked(), 'a link never unticks other choices');
+    await page.goto(base + '/', { waitUntil: 'networkidle' });
+    eq(await page.locator('link[rel="preconnect"][href="https://formsubmit.co"]').count(), 0, 'no early connection before the form is used');
+    await page.locator('#f-name').focus();
+    eq(await page.locator('link[rel="preconnect"][href="https://formsubmit.co"]').count(), 1, 'connection warmed once the form is started');
+    await page.locator('#f-email').focus();
+    eq(await page.locator('link[rel="preconnect"][href="https://formsubmit.co"]').count(), 1, 'only once');
+    await axe(page, 'form with SEO ticked');
+    eq(problems.length, 0, `errors: ${problems.join('; ')}`);
+    await ctx.close();
+  });
+
+  await test('home: each "Read the case study" button has its own name for screen readers', async () => {
+    const { ctx, page } = await openPage(browser, base);
+    const names = await page.$$eval('.project .btn', (as) => as.map((a) => a.textContent.trim()));
+    eq(new Set(names).size, names.length, 'unique names: ' + names);
+    for (const n of names) assert(/^Read the case study: /.test(n), 'visible words come first: ' + n);
+    await ctx.close();
+  });
+
+  await test('search: indexable pages allow large image previews; policy and case study dates are machine-readable and match', async () => {
+    for (const route of PAGES) {
+      const html = fs.readFileSync(path.join(ROOT, route === '/' ? 'index.html' : route.slice(1) + 'index.html'), 'utf8');
+      const robots = (html.match(/<meta name="robots" content="([^"]+)">/) || [])[1];
+      eq(robots, 'max-image-preview:large', route + ' robots meta');
+    }
+    const { ctx, page } = await openPage(browser, base);
+    for (const p of ['/terms/', '/privacy/', '/refunds/']) {
+      await page.goto(base + p, { waitUntil: 'networkidle' });
+      const t = page.locator('.legal__updated time');
+      const iso = await t.getAttribute('datetime');
+      eq(new Date(iso + 'T12:00:00').toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' }), await t.innerText(), p + ' visible date matches datetime');
+      const ld = (await page.$$eval('script[type="application/ld+json"]', (ss) => ss.map((x) => JSON.parse(x.textContent)))).find((x) => x['@type'] === 'WebPage');
+      eq(ld.dateModified, iso, p + ' dateModified is the Last updated date');
+      eq(ld.url, SITE + p.slice(1), p + ' url');
+    }
+    for (const slug of fs.readdirSync(path.join(ROOT, 'work'))) {
+      await page.goto(base + '/work/' + slug + '/', { waitUntil: 'networkidle' });
+      const ld = (await page.$$eval('script[type="application/ld+json"]', (ss) => ss.map((x) => JSON.parse(x.textContent)))).find((x) => x['@type'] === 'WebPage');
+      const times = await page.$$eval('.cs-dates time', (ts) => ts.map((x) => [x.getAttribute('datetime'), x.textContent]));
+      eq(times[0][0], ld.datePublished, slug + ' visible published date');
+      eq(times[times.length - 1][0], ld.dateModified, slug + ' visible updated date');
+      for (const [iso, text] of times) eq(new Date(iso + 'T12:00:00').toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' }), text, slug + ' date text');
+    }
+    await ctx.close();
+  });
+
+  await test('manifest shortcuts and Workers Logs: shortcuts open real sections; logs are switched on', async () => {
+    const m = JSON.parse(fs.readFileSync(path.join(ROOT, 'site.webmanifest'), 'utf8'));
+    const home = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
+    assert(Array.isArray(m.shortcuts) && m.shortcuts.length >= 3 && m.shortcuts.length <= 4, 'three or four shortcuts');
+    for (const sc of m.shortcuts) {
+      assert(sc.name && sc.url.startsWith('/#'), 'same-site shortcut: ' + JSON.stringify(sc));
+      assert(home.includes(`id="${sc.url.slice(2)}"`), sc.url + ' exists');
+      for (const amount of (JSON.stringify(sc).match(/\$[\d,.]+/g) || [])) assert(PRICES.includes(amount), 'only real prices: ' + amount);
+    }
+    const toml = fs.readFileSync(path.join(ROOT, 'wrangler.toml'), 'utf8');
+    assert(/\[observability\]\s*\nenabled = true/.test(toml), 'Workers Logs enabled');
+  });
+
   await test('form: mobile keyboards get the right Enter key, capitals and spellcheck', async () => {
     const { ctx, page } = await openPage(browser, base);
     const a = (sel, k) => page.locator(sel).getAttribute(k);
