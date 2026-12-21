@@ -37,7 +37,7 @@
   var contacts = [];
   if (CFG.bookingUrl) contacts.push({ key: 'booking', label: 'Book a call', href: CFG.bookingUrl, external: true });
   if (CFG.phone) contacts.push({ key: 'phone', label: 'Call ' + CFG.phoneDisplay, href: 'tel:' + CFG.phone });
-  if (CFG.businessEmail) contacts.push({ key: 'email', label: CFG.businessEmail, href: 'mailto:' + CFG.businessEmail });
+  if (CFG.businessEmail) contacts.push({ key: 'email', label: CFG.businessEmail, href: 'mailto:' + CFG.businessEmail + '?subject=' + encodeURIComponent('Website project') });
 
   contacts.forEach(function (c) {
     var li = $('[data-contact="' + c.key + '"]');
@@ -190,6 +190,31 @@
     if (img.complete && img.naturalWidth) done();
     else { img.addEventListener('load', done); img.addEventListener('error', done); }
   });
+
+  /* ---------- policy pages: print or save as PDF (the button only shows when JavaScript can print) ---------- */
+  $$('[data-print]').forEach(function (b) {
+    if (typeof window.print !== 'function') return;
+    var box = b.closest('[hidden]'); if (box) box.hidden = false;
+    b.addEventListener('click', function () { window.print(); });
+  });
+
+  /* ---------- FAQ: show or hide every answer at once ---------- */
+  var faqAll = $('#faq-all');
+  if (faqAll) {
+    var qas = $$('#faq-list .qa');
+    var syncAll = function () {
+      var allOpen = qas.every(function (d) { return d.open; });
+      faqAll.setAttribute('aria-expanded', String(allOpen));
+      faqAll.textContent = allOpen ? 'Hide all answers' : 'Show all answers';
+    };
+    faqAll.parentNode.hidden = false;
+    faqAll.addEventListener('click', function () {
+      var open = faqAll.getAttribute('aria-expanded') !== 'true';
+      qas.forEach(function (d) { d.open = open; });
+      syncAll();
+    });
+    qas.forEach(function (d) { d.addEventListener('toggle', syncAll); });
+  }
 
   /* ---------- nav: mark the section in view ---------- */
   var navLinks = $$('#nav-list a[href^="#"]');
