@@ -4,7 +4,8 @@
   "description": "Regression, accessibility and behavior tests for the M&M Websites site",
   "scripts": {
     "test": "npm run lint && node site.test.cjs",
-    "lint": "cd .. && stylelint -c tests/.stylelintrc.json \"assets/css/*.css\" && eslint -c tests/eslint.config.cjs assets/js tests/site.test.cjs && html-validate -c tests/.htmlvalidate.json index.html 404.html thanks/index.html \"work/*/index.html\" terms/index.html privacy/index.html refunds/index.html"
+    "lint": "cd .. && stylelint -c tests/.stylelintrc.json \"assets/css/*.css\" && eslint -c tests/eslint.config.cjs assets/js tests/site.test.cjs tests/lighthouse.cjs scripts/stamp-assets.cjs && html-validate -c tests/.htmlvalidate.json index.html 404.html thanks/index.html \"work/*/index.html\" terms/index.html privacy/index.html refunds/index.html",
+    "lighthouse": "node lighthouse.cjs"
   },
   "devDependencies": {
     "@eslint/js": "^9.39.5",

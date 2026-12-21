@@ -16,7 +16,7 @@ module.exports = [
     },
   },
   {
-    files: ['tests/**/*.cjs'],
+    files: ['tests/**/*.cjs', 'scripts/**/*.cjs'],
     languageOptions: { ecmaVersion: 2022, sourceType: 'commonjs', globals: { ...globals.node, ...globals.browser } }, // page.evaluate callbacks run in the browser
     rules: { 'no-unused-vars': ['error', { args: 'none', caughtErrors: 'none' }] },
   },

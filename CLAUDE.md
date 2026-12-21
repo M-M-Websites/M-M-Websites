@@ -19,7 +19,8 @@ Pages that state these rules and must stay in sync: the home page (hero note, La
 
 - No invented facts: no testimonials, client counts, years in business, stats or awards. Only real portfolio work, described as it is.
 - Contact settings live in `assets/js/config.js`.
-- Run `cd tests && npm test` before pushing; keep Lighthouse Accessibility, Best Practices and SEO at 100.
+- Run `cd tests && npm test` before pushing (GitHub runs it on every push too); keep Lighthouse Accessibility, Best Practices and SEO at 100 (`npm run lighthouse` checks every page).
+- After editing `assets/css/site.css` or `assets/js/main.js`, run `node scripts/stamp-assets.cjs` so pages link the new version.
 
 ## Design skills for client sites
 

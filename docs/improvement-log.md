@@ -85,3 +85,16 @@ Michael confirmed AVO Advertising should be featured, and on 2026-12-19 confirme
 9. Terms, Privacy and Refunds: "Last updated" is a `<time>` element, and each page has WebPage structured data with that date as `dateModified`. No legal wording changed.
 10. Case studies show "Published ... · Updated ..." under the introduction, matching their structured data and social card dates (tested).
 
+## 2026-12-21
+
+1. GitHub Actions runs the full suite (lint, HTML validation, Playwright + axe-core) and the asset-stamp check on every push to `main` and on pull requests, so a broken edit shows up as a failed *Tests* check.
+2. Long-lived caching: `site.css` and `main.js` are linked with `?v=<hash of the file>` and cached for a year (`immutable`), so the render-blocking stylesheet isn't rechecked on every page view. `scripts/stamp-assets.cjs` updates the links; a test fails if any page is out of date. `config.js` stays rechecked on every visit.
+3. Redirects made by `worker.js` (www, short links, trailing slash, billing) carry HSTS, `nosniff` and the referrer policy, which `_headers` doesn't add to them.
+4. Policy aliases: `/privacy-policy`, `/tos`, `/terms-of-service`, `/terms-and-conditions`, `/refund-policy`, `/cancellation` and similar redirect to the real pages; short links ignore capitals (`/Pricing`).
+5. `npm run lighthouse` checks every page on phone and desktop settings against the CLAUDE.md targets (100 for Accessibility, Best Practices and SEO; Performance at least 90).
+6. The email link (when an email is set in `config.js`) opens with the subject "Website project", so messages from the site are easy to spot.
+7. iPhones name the home-screen icon "M&M Websites" instead of the long page title (`apple-mobile-web-app-title` on every page).
+8. Terms, Privacy and Refunds have a "Print or save as PDF" button (shown only with JavaScript, never printed) so clients can keep a copy. No legal wording changed. Outline buttons now have a transparent background on `<button>` elements too (the browser's grey default showed in dark mode).
+9. Scroll reveals on phones and slow screens fade and rise without the blur filter, which is costly to paint on low-end devices. Desktop is unchanged.
+10. The FAQ has a "Show all answers" / "Hide all answers" button (with `aria-expanded`), kept in sync when answers are opened one by one.
+

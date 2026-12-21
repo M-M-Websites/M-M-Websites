@@ -206,7 +206,7 @@ async function launch() {
     eq(JSON.stringify(amounts), JSON.stringify(PRICES), 'only the real prices appear');
     assert(!/lorem|ipsum|TODO|FIXME|testimonial|award|years in business/i.test(text), 'placeholder or invented-claim text found');
     eq(await page.locator('a[href^="tel:"], a[href^="sms:"]').count(), 0, 'no phone links while unset');
-    assert((await page.locator('a[href="mailto:mnmwebsitesforyou@gmail.com"]').count()) >= 1, 'business email link shown');
+    assert((await page.locator('a[href="mailto:mnmwebsitesforyou@gmail.com?subject=Website%20project"]').count()) >= 1, 'business email link shown, with a subject line');
     for (const sel of ['#direct', '#footer-contact']) assert(await page.locator(sel).isVisible(), `${sel} should be visible when email is set`);
     assert(!(await page.locator('#form-offline').isVisible()), 'form should show as connected');
     eq((await page.locator('#f-submit').innerText()).trim(), 'Send project details', 'submit label when connected');
@@ -367,7 +367,7 @@ async function launch() {
       const s = await page.locator('#form-status').innerText();
       assert(/didn.t send/i.test(s) && /still here/i.test(s), `${label} status: ${s}`);
       const links = await page.$$eval('#form-status a', (a) => a.map((x) => x.getAttribute('href')));
-      assert(links.includes('tel:+15550100') && links.includes('mailto:hello@example.com') && links.includes(FULL_CONFIG.bookingUrl), `${label} fallback links: ${links}`);
+      assert(links.includes('tel:+15550100') && links.includes('mailto:hello@example.com?subject=Website%20project') && links.includes(FULL_CONFIG.bookingUrl), `${label} fallback links: ${links}`);
       eq(await page.inputValue('#f-message'), 'We want more quote requests from phones.', `${label}: message kept`);
       assert(await page.locator('#f-submit').isEnabled(), `${label}: can retry`);
       assert(!(await page.locator('#form-done').isVisible()), `${label}: no success screen`);
@@ -380,7 +380,7 @@ async function launch() {
     const { ctx, page, problems } = await openPage(browser, base, { config: FULL_CONFIG });
     assert(await page.locator('#direct').isVisible(), 'direct contact block');
     eq(await page.locator('#direct a[href="tel:+15550100"]').innerText(), 'Call 555-0100', 'phone link');
-    eq(await page.locator('#direct a[href="mailto:hello@example.com"]').count(), 1, 'email link');
+    eq(await page.locator('#direct a[href="mailto:hello@example.com?subject=Website%20project"]').count(), 1, 'email link with a subject line');
     eq(await page.locator(`#direct a[href="${FULL_CONFIG.bookingUrl}"][target="_blank"][rel="noopener"]`).count(), 1, 'booking link');
     eq(await page.locator('[data-contact="email"]').count(), 1, 'one email slot');
     const footer = await page.$$eval('#footer-links a', (a) => a.map((x) => x.textContent));
@@ -1082,6 +1082,96 @@ async function launch() {
     assert(/\[observability\]\s*\nenabled = true/.test(toml), 'Workers Logs enabled');
   });
 
+  await test('caching: stylesheet and main script links carry the hash of the current file; config.js is always rechecked', async () => {
+    const stamp = require(path.join(ROOT, 'scripts/stamp-assets.cjs'));
+    const h = stamp.hashes();
+    for (const p of stamp.pages()) {
+      const html = fs.readFileSync(path.join(ROOT, p), 'utf8');
+      eq(stamp.stamp(html, h), html, p + ' is stamped with the current hashes (run node scripts/stamp-assets.cjs)');
+      for (const a of stamp.ASSETS) if (html.includes(a)) assert(html.includes(a + '?v=' + h[a]), p + ' links ' + a + '?v=' + h[a]);
+      assert(html.includes('assets/css/site.css?v='), p + ' has the stylesheet');
+      assert(!/assets\/js\/config\.js\?v=/.test(html), p + ' config.js is not stamped');
+    }
+    const routes = ['/'].concat(fs.readdirSync(path.join(ROOT, 'work')).map((d) => '/work/' + d + '/'));
+    assert(stamp.pages().length >= PAGES.length, 'every page is stamped: ' + routes);
+    const cache = (url) => { const out = []; let cur = null;
+      for (const line of fs.readFileSync(path.join(ROOT, '_headers'), 'utf8').split('\n')) {
+        if (!line.trim() || line.trim().startsWith('#')) continue;
+        if (!/^\s/.test(line)) cur = new RegExp('^' + line.trim().replace(/[.]/g, '\\.').replace(/\*/g, '.*') + '$');
+        else if (/^\s*Cache-Control:/i.test(line) && cur.test(url)) out.push(line.split(':')[1].trim());
+      }
+      return out; };
+    for (const a of ['/assets/css/site.css', '/assets/js/main.js']) eq(JSON.stringify(cache(a)), JSON.stringify(['public, max-age=31536000, immutable']), a + ' kept for a year, one rule only');
+    eq(JSON.stringify(cache('/assets/js/config.js')), JSON.stringify(['public, max-age=0, must-revalidate']), 'config.js rechecked, one rule only');
+    const { ctx, page, problems } = await openPage(browser, base);
+    const res = await page.request.get(base + '/assets/css/site.css?v=' + h['assets/css/site.css']);
+    eq(res.status(), 200, 'stamped address serves the file');
+    eq(problems.length, 0, `errors: ${problems.join('; ')}`);
+    await ctx.close();
+  });
+
+  await test('worker.js: redirects carry the security headers; policy aliases and capitalised short links work', async () => {
+    const { pathToFileURL } = require('url');
+    const worker = (await import(pathToFileURL(path.join(ROOT, 'worker.js')).href)).default;
+    const env = { ASSETS: { fetch: async (req) => new URL(req.url).pathname === '/privacy' ? new Response(null, { status: 307, headers: { location: '/privacy/' } }) : new Response('page') } };
+    const cases = { 'https://www.mnmwebsitesforyou.com/': 'https://mnmwebsitesforyou.com/', 'https://mnmwebsitesforyou.com/Pricing': 'https://mnmwebsitesforyou.com/#pricing',
+      'https://mnmwebsitesforyou.com/privacy-policy': 'https://mnmwebsitesforyou.com/privacy/', 'https://mnmwebsitesforyou.com/tos/': 'https://mnmwebsitesforyou.com/terms/',
+      'https://mnmwebsitesforyou.com/terms-and-conditions': 'https://mnmwebsitesforyou.com/terms/', 'https://mnmwebsitesforyou.com/refund-policy': 'https://mnmwebsitesforyou.com/refunds/',
+      'https://mnmwebsitesforyou.com/cancellation': 'https://mnmwebsitesforyou.com/refunds/', 'https://mnmwebsitesforyou.com/privacy': 'https://mnmwebsitesforyou.com/privacy/',
+      'https://mnmwebsitesforyou.com/billing': PORTAL_LINK };
+    for (const [from, to] of Object.entries(cases)) {
+      const r = await worker.fetch(new Request(from), env);
+      assert(r.status === 301 || r.status === 302, from + ' redirects: ' + r.status);
+      eq(r.headers.get('location'), to, from + ' target');
+      eq(r.headers.get('strict-transport-security'), 'max-age=31536000; includeSubDomains', from + ' HSTS');
+      eq(r.headers.get('x-content-type-options'), 'nosniff', from + ' nosniff');
+      eq(r.headers.get('referrer-policy'), 'strict-origin-when-cross-origin', from + ' referrer policy');
+    }
+    eq(await (await worker.fetch(new Request('https://mnmwebsitesforyou.com/privacy-policy/extra'), env)).text(), 'page', 'deeper paths are left alone');
+  });
+
+  await test('home screen, print and FAQ helpers: iPhone name, print button on policies, show all answers, light reveals on phones', async () => {
+    for (const p of require(path.join(ROOT, 'scripts/stamp-assets.cjs')).pages()) {
+      const html = fs.readFileSync(path.join(ROOT, p), 'utf8');
+      assert(html.includes('<meta name="apple-mobile-web-app-title" content="M&amp;M Websites">'), p + ' home-screen name');
+    }
+    const { ctx, page, problems } = await openPage(browser, base, { route: '/terms/' });
+    await page.evaluate(() => { window.__printed = 0; window.print = () => { window.__printed += 1; }; });
+    const btn = page.getByRole('button', { name: 'Print or save as PDF' });
+    assert(await btn.isVisible(), 'print button shows with JavaScript');
+    await btn.click();
+    eq(await page.evaluate(() => window.__printed), 1, 'it opens the print dialog');
+    await page.emulateMedia({ media: 'print' });
+    eq(await page.locator('.legal__print').evaluate((e) => getComputedStyle(e).display), 'none', 'not printed itself');
+    await page.emulateMedia({ media: 'screen' });
+    await page.goto(base + '/#faq', { waitUntil: 'networkidle' });
+    const all = page.locator('#faq-all');
+    const total = await page.locator('#faq-list .qa').count();
+    eq(await all.getAttribute('aria-expanded'), 'false', 'starts collapsed');
+    await all.click();
+    eq(await page.locator('#faq-list .qa[open]').count(), total, 'every answer open');
+    eq(await all.innerText(), 'Hide all answers', 'label flips');
+    eq(await all.getAttribute('aria-expanded'), 'true', 'state announced');
+    await page.locator('#faq-cost summary').click();
+    await page.waitForFunction(() => document.querySelector('#faq-all').textContent === 'Show all answers', null, { timeout: 2000 }).catch(() => {});
+    eq(await all.innerText(), 'Show all answers', 'closing one resets the button');
+    await all.click(); await all.click();
+    eq(await page.locator('#faq-list .qa[open]').count(), 0, 'hide all closes them');
+    await axe(page, 'faq tools');
+    eq(problems.length, 0, `errors: ${problems.join('; ')}`);
+    await ctx.close();
+    const off = await openPage(browser, base, { route: '/terms/', opts: { javaScriptEnabled: false } });
+    assert(!(await off.page.locator('.legal__print').isVisible()), 'no print button without JavaScript');
+    await off.page.goto(base + '/', { waitUntil: 'load' });
+    assert(!(await off.page.locator('.faq__tools').isVisible()), 'no show-all button without JavaScript');
+    await off.ctx.close();
+    for (const [w, want] of [[390, 'none'], [1440, 'blur(4px)']]) {
+      const v = await openPage(browser, base, { opts: { viewport: { width: w, height: 900 } } });
+      eq(await v.page.locator('#faq .reveal, .reveal').last().evaluate((e) => e.classList.contains('is-in') ? 'skip' : getComputedStyle(e).filter).then((f) => (f === 'skip' ? want : f)), want, w + 'px reveal filter');
+      await v.ctx.close();
+    }
+  });
+
   await test('form: mobile keyboards get the right Enter key, capitals and spellcheck', async () => {
     const { ctx, page } = await openPage(browser, base);
     const a = (sel, k) => page.locator(sel).getAttribute(k);
@@ -1148,6 +1238,8 @@ async function launch() {
       eq(JSON.stringify(more.sort()), JSON.stringify(slugs.filter((s) => s !== slug).map((s) => '../' + s + '/')), slug + ' More work links to every other case study');
       eq(await page.locator('.shot-zoom').count(), await page.locator('.cs-figure img').count(), slug + ' every screenshot opens full size');
     }
+    await page.locator('.cs-more__link img').first().scrollIntoViewIfNeeded();
+    await page.waitForFunction(() => [...document.querySelectorAll('.cs-more__link img')].every((i) => i.complete)); // leaving mid-load would cut the request off
     await page.locator('.cs-more__link').first().click();
     await page.waitForLoadState('networkidle');
     assert(/\/work\/[a-z-]+\/$/.test(page.url()), 'More work link opens a case study');
