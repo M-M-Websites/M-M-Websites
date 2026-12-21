@@ -98,3 +98,4 @@ Michael confirmed AVO Advertising should be featured, and on 2026-12-19 confirme
 9. Scroll reveals on phones and slow screens fade and rise without the blur filter, which is costly to paint on low-end devices. Desktop is unchanged.
 10. The FAQ has a "Show all answers" / "Hide all answers" button (with `aria-expanded`), kept in sync when answers are opened one by one.
 
+Follow-up the same day: the first GitHub Actions run used Chromium 159, which no longer knows `browsing-topics` (Chrome retired the Topics API) and logged "Unrecognized feature" from our Permissions-Policy on every page. Removed `browsing-topics=()` from `_headers` (the API it switched off no longer exists), as was done for `bluetooth` on December 16.

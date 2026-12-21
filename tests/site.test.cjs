@@ -920,8 +920,8 @@ async function launch() {
     }
   });
 
-  await test('permissions policy: sensors, devices and ad topics are switched off, with no header errors', async () => {
-    for (const f of ['camera', 'microphone', 'geolocation', 'payment', 'usb', 'accelerometer', 'gyroscope', 'magnetometer', 'serial', 'hid', 'midi', 'display-capture', 'browsing-topics']) {
+  await test('permissions policy: sensors and devices are switched off, with no header errors', async () => {
+    for (const f of ['camera', 'microphone', 'geolocation', 'payment', 'usb', 'accelerometer', 'gyroscope', 'magnetometer', 'serial', 'hid', 'midi', 'display-capture']) {
       assert(new RegExp(`(^|[ ,])${f}=\\(\\)`).test(PERMISSIONS), `${f} disabled`);
     }
     const ctx = await browser.newContext();

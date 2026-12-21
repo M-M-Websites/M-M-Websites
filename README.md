@@ -161,7 +161,7 @@ The suite starts its own static server and checks:
 - **Print:** FAQ answers print open, the header, footer, form and phone bar are hidden, it prints light even in dark mode, and the checkout address prints.
 - **More contrast:** with the system's "increase contrast" setting, muted text and field borders get stronger (and still pass axe).
 - **Sitemap dates:** every `<lastmod>` is at least the date its page last changed in git, so update `sitemap.xml` when you change a page.
-- **Permissions policy:** sensors, devices and ad topics are switched off, and Chrome reports no header errors.
+- **Permissions policy:** sensors and devices are switched off, and Chrome reports no header errors (features Chrome no longer knows, like `browsing-topics`, are left out).
 - **Case study:** every screenshot opens full size in a dialog (Escape, Close or a tap outside closes it, focus returns); the Legendary Detailing test count is the checked one.
 - **FAQ:** each answer has a *Copy link to this answer* button.
 - **Form keyboards:** Enter shows *Next*, names get capitals, email and website get no capitals or spellcheck.
