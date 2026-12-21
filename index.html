@@ -9,6 +9,7 @@
   <link rel="canonical" href="https://mnmwebsitesforyou.com/">
   <meta name="theme-color" content="#f3efe7" media="(prefers-color-scheme: light)">
   <meta name="theme-color" content="#141518" media="(prefers-color-scheme: dark)">
+  <meta name="apple-mobile-web-app-title" content="M&amp;M Websites">
   <meta name="color-scheme" content="light dark">
 
   <meta property="og:locale" content="en_US">
@@ -29,10 +30,10 @@
   <link rel="manifest" href="site.webmanifest">
   <link rel="apple-touch-icon" href="assets/img/apple-touch-icon.png">
   <link rel="preload" href="assets/fonts/bricolage-grotesque-latin-var.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="assets/css/site.css">
+  <link rel="stylesheet" href="assets/css/site.css?v=35d68c2cce">
   <script>document.documentElement.classList.replace('no-js','js')</script>
   <script src="assets/js/config.js" defer></script>
-  <script src="assets/js/main.js" defer></script>
+  <script src="assets/js/main.js?v=4ffa148abf" defer></script>
 
   <script type="application/ld+json" id="org-jsonld">
   {
@@ -484,7 +485,8 @@
     <section class="section faq" id="faq" aria-labelledby="faq-title">
       <div class="wrap faq__grid">
         <h2 id="faq-title">Questions, answered</h2>
-        <div class="faq__list">
+        <div class="faq__list" id="faq-list">
+          <p class="faq__tools" hidden><button type="button" class="faq__all" id="faq-all" aria-controls="faq-list" aria-expanded="false">Show all answers</button></p>
           <details class="qa" id="faq-cost">
             <summary>How much does a website cost?</summary>
             <div class="qa__body"><p>$999.99 one time to design and build your site, plus $74.99 a month for updates and maintenance. You pay $1,074.98 at signup (the setup fee and your first month), then $74.99 each month after that. SEO optimization is optional, at $249.99 a month. <a href="#pricing">See what’s included</a>.</p></div>

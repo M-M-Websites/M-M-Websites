@@ -19,8 +19,14 @@
 /assets/fonts/*
   Cache-Control: public, max-age=31536000, immutable
 
+# site.css and main.js are linked with ?v=<hash of the file> (scripts/stamp-assets.cjs), so a
+# changed file always has a new address and browsers can keep each version for a year.
 /assets/css/*
-  Cache-Control: public, max-age=0, must-revalidate
+  Cache-Control: public, max-age=31536000, immutable
 
-/assets/js/*
+/assets/js/main.js
+  Cache-Control: public, max-age=31536000, immutable
+
+# config.js holds the contact settings and is edited by hand: always check for a newer copy.
+/assets/js/config.js
   Cache-Control: public, max-age=0, must-revalidate

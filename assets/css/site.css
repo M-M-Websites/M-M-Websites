@@ -172,11 +172,11 @@ a:hover { text-decoration-color: var(--red); }
 .btn--red:hover { background: var(--red-hover); box-shadow: 0 10px 24px -10px rgba(200, 54, 27, .7); }
 .btn--ink { background: var(--ink); color: var(--paper); }
 .btn--ink:hover { background: var(--red); color: #fff; }
-.btn--line { border-color: var(--ink); color: var(--ink); }
+.btn--line { background: transparent; border-color: var(--ink); color: var(--ink); }   /* transparent also on <button>, which has a grey default */
 .btn--line:hover { background: var(--ink); color: var(--paper); }
 .btn--paper { background: var(--on-band); color: var(--band); }
 .btn--paper:hover { background: var(--red-on-band); color: #16171b; }
-.btn--line-dark { border-color: var(--on-band); color: var(--on-band); }
+.btn--line-dark { background: transparent; border-color: var(--on-band); color: var(--on-band); }
 .btn--line-dark:hover { background: var(--on-band); color: var(--band); }
 .btn--sm { min-height: var(--h-s); padding: var(--s-2) 1.1rem; font-size: 0.95rem; }
 .btn--wide { width: 100%; }
@@ -698,6 +698,10 @@ fieldset.field { border: 0; padding: 0; margin: 0; }
   /* scroll reveals: fade, rise and come into focus, staggered */
   .js .reveal { opacity: 0; transform: translateY(14px); filter: blur(4px); transition: opacity .7s var(--ease-out), transform .7s var(--ease-out), filter .7s var(--ease-out); transition-delay: calc(var(--i, 0) * 60ms); }
   .js .reveal.is-in { opacity: 1; transform: none; filter: none; }
+  /* phones and slow screens: fade and rise only, no blur (a moving blur filter is costly to paint on low-end devices) */
+  @media (max-width: 759px), (update: slow) {
+    .js .reveal, .js .rise { filter: none; }
+  }
   .js .ledger__row.is-in::after { animation: rule .9s var(--ease-out) forwards; animation-delay: calc(var(--i, 0) * 60ms + .3s); }
 
   .js .steps.is-in::after { animation: grow 1.4s var(--ease-out) .2s forwards; }
@@ -763,6 +767,12 @@ fieldset.field { border: 0; padding: 0; margin: 0; }
 .footer__policies a { display: inline-flex; align-items: center; min-height: 44px; min-width: 44px; font-size: 0.95rem; color: var(--on-band-muted); text-decoration: none; }
 .footer__policies a:hover { color: var(--on-band); text-decoration: underline; text-decoration-color: var(--red-on-band); }
 .legal__updated { margin-top: 1rem; font-family: var(--mono); font-size: 0.85rem; color: var(--red-ink); }
+/* FAQ: show all answers */
+.faq__tools { display: flex; justify-content: flex-end; padding: var(--s-3) 0; border-bottom: 1px solid var(--rule); }
+.faq__all { min-height: var(--h-s); padding: 0 var(--s-2); background: none; border: 0; font: inherit; font-weight: 600; font-size: 0.95rem; color: var(--red-ink); text-decoration: underline; text-underline-offset: 0.2em; cursor: pointer; border-radius: var(--r-s); }
+.faq__all:hover { text-decoration-thickness: 2px; }
+/* Policy pages: print or save as PDF */
+.legal__print { margin-top: var(--s-4); }
 .legal { max-width: 44rem; padding-bottom: clamp(3.5rem, 8vw, 6rem); border-top: 2px solid var(--ink); }
 .legal__section { padding: 2rem 0; border-bottom: 1px solid var(--rule); }
 .legal__section h2 { font-size: clamp(1.4rem, 2.4vw, 1.9rem); letter-spacing: -0.02em; }
@@ -838,7 +848,7 @@ fieldset.field { border: 0; padding: 0; margin: 0; }
 /* ---------- policy pages: back to the contents after each section ---------- */
 .legal__back { margin-top: var(--s-3) !important; font-size: 0.9rem; }
 .legal__back a { display: inline-flex; align-items: center; min-height: 44px; color: var(--ink-2); }
-@media print { .legal__back, .qa__copy, .viewer { display: none !important; } }
+@media print { .legal__back, .qa__copy, .viewer, .legal__print, .faq__tools { display: none !important; } }
 
 /* ---------- form: message counter, and what you sent ---------- */
 .field__count { justify-self: end; font-family: var(--mono); font-size: 0.8rem; color: var(--ink-2); }
