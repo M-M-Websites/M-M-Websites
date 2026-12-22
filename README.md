@@ -4,7 +4,7 @@ The studio website for **M&M Websites**, a small web design studio that designs 
 
 - **Stack:** hand-written HTML, CSS and vanilla JavaScript. No framework, no build step. Live as a Cloudflare Worker with Static Assets (`mnm-websites`). Wrangler can deploy it; Netlify still works as an alternative.
 - **Pages:** home (`index.html`), the Legendary Detailing and AVO Advertising case studies (`work/legendary-detailing/`, `work/avo-advertising/`), the Terms of Service (`terms/`), Privacy Policy (`privacy/`) and Refund and Cancellation Policy (`refunds/`) pages, and a branded `404.html`.
-- **Quality:** Stylelint, ESLint and HTML validation, then a 77-test Playwright + axe-core suite, all passing, run on GitHub for every push (`.github/workflows/test.yml`). Lighthouse 100 for Accessibility, Best Practices and SEO on every page, mobile and desktop (see *Testing*).
+- **Quality:** Stylelint, ESLint and HTML validation, a type check, then an 82-test Playwright + axe-core suite, all passing, run on GitHub for every push and weekly (`.github/workflows/test.yml`). The live site is checked after every deploy and daily (`.github/workflows/live.yml`). See `docs/operations.md` for what to do when something breaks. Lighthouse 100 for Accessibility, Best Practices and SEO on every page, mobile and desktop (see *Testing*).
 
 ---
 
@@ -70,7 +70,7 @@ The site is a Cloudflare Worker named `mnm-websites` with Static Assets. The Wor
 - Policy aliases: `/privacy-policy`, `/tos`, `/terms-of-service`, `/terms-and-conditions`, `/refund-policy`, `/cancellation` and similar (301 to the real page). Short links and aliases ignore capitals.
 - Short links: `/pricing`, `/seo`, `/services`, `/process`, `/faq`, `/contact` and `/start` (301 to their home page section), and `/billing` (302 to Manage billing, the Stripe Customer Portal)
 - `/work/` (301 to `/#work`, the Featured work section) and slashless page URLs such as `/privacy` (301 to `/privacy/`; static assets alone would send a temporary 307)
-- Preview: `https://mnm-websites.mnmwebsitesforyou.workers.dev`
+- Preview: `https://mnm-websites.mnmwebsitesforyou.workers.dev` (sent with `X-Robots-Tag: noindex`, so it stays out of search results)
 
 Config is in `wrangler.toml` and `worker.js`. `.assetsignore` keeps `tests/`, `scripts/`, the README, Wrangler files and similar off the live site. `_headers` is applied as the Worker's asset headers (HSTS, CSP and caching). The CSP allows the Cloudflare Web Analytics beacon (`static.cloudflareinsights.com` script, `cloudflareinsights.com` reporting). HSTS is `max-age=31536000; includeSubDomains` without `preload`. `CNAME` is only for GitHub Pages and is ignored here.
 
@@ -134,6 +134,8 @@ cd tests
 npm install
 npx playwright install chromium   # or set CHROME_PATH to an existing Chrome/Chromium
 npm test
+npm run typecheck    # TypeScript checks the Worker, main.js and the tooling (also part of npm test)
+npm run live         # checks the LIVE site: pages, headers, redirects, Stripe links, a real browser
 npm run lighthouse   # every page, phone and desktop: fails under 100 for Accessibility, Best Practices or SEO, or under 90 Performance
 ```
 

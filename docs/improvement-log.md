@@ -99,3 +99,17 @@ Michael confirmed AVO Advertising should be featured, and on 2026-12-19 confirme
 10. The FAQ has a "Show all answers" / "Hide all answers" button (with `aria-expanded`), kept in sync when answers are opened one by one.
 
 Follow-up the same day: the first GitHub Actions run used Chromium 159, which no longer knows `browsing-topics` (Chrome retired the Topics API) and logged "Unrecognized feature" from our Permissions-Policy on every page. Removed `browsing-topics=()` from `_headers` (the API it switched off no longer exists), as was done for `bluetooth` on December 16.
+
+## 2026-12-22
+
+1. On phones, the keyboard's "Next" key (Enter) moved nothing and sent the half-filled form, showing errors for fields not reached yet. Enter in a one-line field now moves to the next field; sending stays on the button, and Enter still makes new lines in the message.
+2. *Live site* check (`tests/live.cjs`, `.github/workflows/live.yml`): after every push it waits until the live site serves the pushed version, then checks every page, security headers, redirects, every sitemap URL, `security.txt` expiry, both Stripe Payment Links and Manage billing, and a phone browser with no console errors. It also runs every day.
+3. IndexNow: after each deploy, the pages that changed are sent to IndexNow search engines (Bing and others) with the key file already in the site root (`scripts/indexnow.cjs`).
+4. The *Tests* workflow also runs every Monday, so a new Chrome version that breaks something shows up even in a week without pushes (the `browsing-topics` problem was found this way on December 21, but only because of a push).
+5. Type checking: `npm run typecheck` (TypeScript, JavaScript checking) covers `worker.js`, `main.js`, `config.js` and the scripts, and runs in `npm test` and on GitHub. It found two loose spots in the new live check before it ever ran.
+6. The `*.workers.dev` backup address sends `X-Robots-Tag: noindex`, so it can't compete with the real domain in search, and still works for troubleshooting.
+7. If Cloudflare's static assets can't be reached, the Worker serves a short "We'll be back in a moment" page (503, Retry-After, the public email) instead of a bare error, and logs it to Workers Logs.
+8. "Reduce transparency" (macOS, iOS, Windows): the header and phone bar are solid instead of see-through.
+9. Structured-data test: every JSON-LD block on every page parses, uses schema.org, names known types, links only https and has no ratings, reviews or the wrong email.
+10. `docs/operations.md`: what runs where, what watches it, and step-by-step fixes for a site that won't load, a Stripe link that stops answering, missing project requests, a failed deploy and an expiring `security.txt`.
+
