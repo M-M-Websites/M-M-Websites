@@ -869,3 +869,8 @@ fieldset.field { border: 0; padding: 0; margin: 0; }
   .legal-layout .toc__list a { font-size: 0.95rem; }
   .legal-layout .legal__back { display: none; } /* the contents are already in view */
 }
+
+/* "Reduce transparency" (macOS, iOS, Windows): solid header and phone bar, no see-through blur */
+@media (prefers-reduced-transparency: reduce) {
+  .masthead, .js .dock { background: var(--paper); -webkit-backdrop-filter: none; backdrop-filter: none; }
+}

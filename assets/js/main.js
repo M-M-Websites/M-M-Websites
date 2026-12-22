@@ -34,6 +34,7 @@
   };
 
   /* ---------- contact methods: only the ones that are set ---------- */
+  /** @type {Array<{ key?: string, label: string, href: string, external?: boolean }>} */
   var contacts = [];
   if (CFG.bookingUrl) contacts.push({ key: 'booking', label: 'Book a call', href: CFG.bookingUrl, external: true });
   if (CFG.phone) contacts.push({ key: 'phone', label: 'Call ' + CFG.phoneDisplay, href: 'tel:' + CFG.phone });
@@ -284,7 +285,7 @@
   function openFaqFromHash() {
     var id = decodeURIComponent((location.hash || '').slice(1));
     if (!/^faq-[a-z-]+$/.test(id)) return;
-    var item = document.getElementById(id);
+    var item = /** @type {HTMLDetailsElement | null} */ (document.getElementById(id));
     if (!item || !item.classList.contains('qa')) return;
     item.open = true;
     item.scrollIntoView({ block: 'start', behavior: reduceMotion ? 'auto' : 'smooth' });
@@ -459,6 +460,21 @@
   })();
   form.addEventListener('input', saveDraft);
   form.addEventListener('change', saveDraft);
+
+  /* Phone keyboards show "Next" on the one-line fields (enterkeyhint). Make Enter do that: move to the
+     next field instead of sending a half-filled form. Sending stays on the button. */
+  form.addEventListener('keydown', function (e) {
+    var t = /** @type {HTMLInputElement} */ (e.target);
+    if (e.key !== 'Enter' || e.isComposing || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
+    if (t.tagName !== 'INPUT' || !/^(text|email|tel|url)$/.test(t.type) || t.classList.contains('hp')) return;
+    var order = $$('input, select, textarea, button', form).filter(function (n) {
+      return n.type !== 'hidden' && !n.classList.contains('hp') && !n.disabled && n.offsetParent !== null;
+    });
+    var next = order[order.indexOf(t) + 1];
+    if (!next) return;
+    e.preventDefault();
+    next.focus();
+  });
 
   /* A link can say what the visitor came for: links with data-need tick that choice, and ?need=<key>
      (from another page or an email, like /?need=seo#start) does the same on arrival. Only ticks, never unticks. */
