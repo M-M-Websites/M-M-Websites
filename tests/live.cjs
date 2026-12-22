@@ -67,7 +67,7 @@ async function redirects() {
 
 async function sitemapAndSecurityTxt() {
   const sm = await (await get(BASE + '/sitemap.xml')).text();
-  const locs = [...sm.matchAll(/<loc>([^<]+)<\/loc>/g)].map((m) => m[1].replace(CANON, BASE));
+  const locs = [...sm.matchAll(/<(?:image:)?loc>([^<]+)<\/(?:image:)?loc>/g)].map((m) => m[1].replace(CANON, BASE)); // pages and the case study screenshots
   const bad = [];
   for (const u of locs) { const s = (await get(u)).status; if (s !== 200) bad.push(`${u} (${s})`); }
   if (bad.length) fail('sitemap URLs not loading: ' + bad.join(', ')); else ok(`all ${locs.length} sitemap URLs (pages and images) load`);
