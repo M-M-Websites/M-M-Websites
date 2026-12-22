@@ -14,6 +14,9 @@ for (const [path, to] of Object.entries(ALIASES)) REDIRECTS["/" + path] = REDIRE
 // Manage billing (Stripe Customer Portal) for clients. 302: the portal address is Stripe's, not ours.
 const BILLING = "https://billing.stripe.com/p/login/7sY28qcdi8Bg29nbfEaEE00";
 
+// Shown only if Cloudflare's static assets can't be reached at all.
+const DOWN = `<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex"><title>Back shortly | M&amp;M Websites</title><body style="font:17px/1.5 system-ui,sans-serif;max-width:34rem;margin:15vh auto;padding:0 1.25rem;color:#16171b;background:#f3efe7"><h1 style="font-size:1.6rem">We’ll be back in a moment</h1><p>This page couldn’t load just now. Please try again in a minute or two.</p><p>Need us now? Email <a href="mailto:mnmwebsitesforyou@gmail.com">mnmwebsitesforyou@gmail.com</a>.</p></body></html>`;
+
 // Redirects made here don't pass through _headers, so they carry the same transport headers.
 function redirect(location, status) {
   return new Response(null, {
@@ -42,13 +45,34 @@ export default {
     const to = REDIRECTS[key];
     if (to) return redirect(new URL(to, url).toString(), 301);
     if (key === "/billing" || key === "/billing/") return redirect(BILLING, 302);
-    const res = await env.ASSETS.fetch(request);
+    let res;
+    try {
+      res = await env.ASSETS.fetch(request);
+    } catch (err) {
+      console.error("assets fetch failed", url.pathname, String(err)); // shows in Workers Logs
+      return new Response(DOWN, {
+        status: 503,
+        headers: {
+          "Content-Type": "text/html; charset=utf-8",
+          "Retry-After": "120",
+          "Cache-Control": "no-store",
+          "Content-Security-Policy": "default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'",
+          "Strict-Transport-Security": "max-age=31536000; includeSubDomains",
+          "X-Content-Type-Options": "nosniff",
+        },
+      });
+    }
     // Static assets add a missing trailing slash (/privacy -> /privacy/) with a temporary 307.
     // Make it permanent, so search engines keep only the slash URL.
     if (res.status === 307) {
       const loc = res.headers.get("location");
       const next = loc && new URL(loc, url);
       if (next && next.origin === url.origin && next.pathname === url.pathname + "/") return redirect(next.toString(), 301);
+    }
+    // The *.workers.dev address is a backup for troubleshooting (see README); keep it out of search results.
+    if (url.hostname.endsWith(".workers.dev")) {
+      res = new Response(res.body, res);
+      res.headers.set("X-Robots-Tag", "noindex");
     }
     return res;
   },
