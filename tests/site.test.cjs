@@ -908,13 +908,20 @@ async function launch() {
     await ctx.close();
   });
 
-  await test('sitemap: every lastmod is at least the date its page last changed in git', async () => {
+  await test('sitemap: every lastmod is at least the date its page content last changed in git (asset re-stamps excluded)', async () => {
     const sm = fs.readFileSync(path.join(ROOT, 'sitemap.xml'), 'utf8');
     const entries = [...sm.matchAll(/<loc>([^<]+)<\/loc>\s*<lastmod>([^<]+)<\/lastmod>/g)];
     eq(entries.length, PAGES.length, 'one entry per page');
     for (const [, loc, lastmod] of entries) {
       const rel = new URL(loc).pathname.replace(/^\//, '') + 'index.html';
-      const changed = execFileSync('git', ['log', '-1', '--format=%cs', '--', rel], { cwd: ROOT, encoding: 'utf8' }).trim();
+      // the last commit that changed the page's content: commits that only re-stamp ?v= asset links don't count
+      let changed = '';
+      for (const line of execFileSync('git', ['log', '--format=%H %cs', '--', rel], { cwd: ROOT, encoding: 'utf8' }).trim().split('\n').filter(Boolean)) {
+        const [sha, date] = line.split(' ');
+        const diff = execFileSync('git', ['show', '--format=', '--unified=0', sha, '--', rel], { cwd: ROOT, encoding: 'utf8' }).split('\n');
+        const norm = (sign) => diff.filter((l) => l.startsWith(sign) && !l.startsWith(sign.repeat(3))).map((l) => l.slice(1).replace(/\?v=[0-9a-f]+/g, '')).sort().join('\n');
+        if (norm('-') !== norm('+') || !diff.some((l) => l.startsWith('-') && !l.startsWith('---'))) { changed = date; break; }
+      }
       assert(/^\d{4}-\d{2}-\d{2}$/.test(lastmod), `${loc} lastmod format`);
       assert(!changed || lastmod >= changed, `${loc} lastmod ${lastmod} is older than its last change ${changed}: update sitemap.xml`);
     }
@@ -1170,6 +1177,95 @@ async function launch() {
       eq(await v.page.locator('#faq .reveal, .reveal').last().evaluate((e) => e.classList.contains('is-in') ? 'skip' : getComputedStyle(e).filter).then((f) => (f === 'skip' ? want : f)), want, w + 'px reveal filter');
       await v.ctx.close();
     }
+  });
+
+  await test('form: Enter ("Next" on phones) moves to the next field instead of sending a half-filled form', async () => {
+    const { ctx, page, problems } = await openPage(browser, base, { route: '/#start', opts: { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true } });
+    let posts = 0;
+    await page.route('https://formsubmit.co/**', (r) => { posts++; return r.fulfill({ status: 200, contentType: 'application/json', body: '{"success":"true"}' }); });
+    const steps = [['#f-name', 'f-business'], ['#f-business', 'f-email'], ['#f-email', 'f-phone'], ['#f-phone', 'f-website']];
+    await page.fill('#f-name', 'Dana Rivers');
+    for (const [from, to] of steps) {
+      await page.focus(from);
+      await page.keyboard.press('Enter');
+      eq(await page.evaluate(() => document.activeElement.id), to, `Enter in ${from} moves on`);
+    }
+    await page.keyboard.press('Enter');
+    eq(await page.evaluate(() => document.activeElement.getAttribute('name')), 'needs', 'from the website field, Enter moves to the first choice');
+    eq(await page.locator('#f-email-err').isVisible(), false, 'no errors shown for fields not reached yet');
+    eq(await page.locator('#form-status').isVisible(), false, 'nothing was sent or checked');
+    eq(posts, 0, 'no request');
+    await page.focus('#f-message');
+    await page.keyboard.type('Line one');
+    await page.keyboard.press('Enter');
+    await page.keyboard.type('Line two');
+    eq(await page.inputValue('#f-message'), 'Line one\nLine two', 'Enter still makes a new line in the message');
+    eq(problems.length, 0, `errors: ${problems.join('; ')}`);
+    await ctx.close();
+  });
+
+  await test('worker.js: the workers.dev backup is noindex, and a failed asset fetch shows a friendly 503', async () => {
+    const { pathToFileURL } = require('url');
+    const worker = (await import(pathToFileURL(path.join(ROOT, 'worker.js')).href)).default;
+    const okEnv = { ASSETS: { fetch: async () => new Response('page', { status: 200, headers: { 'content-type': 'text/html' } }) } };
+    const dev = await worker.fetch(new Request('https://mnm-websites.example.workers.dev/terms/'), okEnv);
+    eq(dev.headers.get('x-robots-tag'), 'noindex', 'workers.dev is noindex'); eq(await dev.text(), 'page', 'and still served');
+    const main = await worker.fetch(new Request('https://mnmwebsitesforyou.com/terms/'), okEnv);
+    eq(main.headers.get('x-robots-tag'), null, 'the real domain is indexable');
+    const errors = []; const orig = console.error; console.error = (...a) => errors.push(a.join(' '));
+    const down = await worker.fetch(new Request('https://mnmwebsitesforyou.com/'), { ASSETS: { fetch: async () => { throw new Error('boom'); } } });
+    console.error = orig;
+    eq(down.status, 503, '503 when assets fail'); eq(down.headers.get('retry-after'), '120', 'Retry-After');
+    eq(down.headers.get('cache-control'), 'no-store', 'not cached');
+    const html = await down.text();
+    assert(/back in a moment/.test(html) && html.includes('mailto:mnmwebsitesforyou@gmail.com') && !/hello@mnmwebsitesforyou/.test(html), 'friendly page with the public email');
+    assert(errors.some((e) => /assets fetch failed/.test(e)), 'logged for Workers Logs');
+  });
+
+  await test('reduce transparency: the header and phone bar turn solid', async () => {
+    const { ctx, page } = await openPage(browser, base, { opts: { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true } });
+    await page.emulateMedia({ reducedTransparency: 'reduce' }).catch(() => {});
+    const supported = await page.evaluate(() => matchMedia('(prefers-reduced-transparency: reduce)').matches);
+    if (supported) {
+      const m = await page.locator('.masthead').evaluate((e) => ({ bf: getComputedStyle(e).backdropFilter, bg: getComputedStyle(e).backgroundColor }));
+      eq(m.bf, 'none', 'no see-through blur');
+      assert(!/rgba\(.*, 0\.\d+\)$/.test(m.bg), 'solid background: ' + m.bg);
+    } else {
+      assert(fs.readFileSync(path.join(ROOT, 'assets/css/site.css'), 'utf8').includes('@media (prefers-reduced-transparency: reduce)'), 'rule present');
+    }
+    await ctx.close();
+  });
+
+  await test('structured data: every JSON-LD block on every page parses, uses schema.org and names real types', async () => {
+    const pages = require(path.join(ROOT, 'scripts/stamp-assets.cjs')).pages().filter((p) => !/^(404|thanks)/.test(p));
+    const known = new Set(['ProfessionalService', 'WebSite', 'WebPage', 'BreadcrumbList', 'FAQPage', 'Organization', 'ListItem', 'Question', 'Answer', 'Offer', 'OfferCatalog', 'Service', 'PostalAddress', 'ContactPoint', 'ImageObject', 'UnitPriceSpecification', 'PriceSpecification', 'CreativeWork', 'AutomotiveBusiness']);
+    for (const p of pages) {
+      const html = fs.readFileSync(path.join(ROOT, p), 'utf8');
+      const blocks = [...html.matchAll(/<script type="application\/ld\+json"[^>]*>([\s\S]*?)<\/script>/g)].map((m) => m[1]);
+      assert(blocks.length >= 1, p + ' has structured data');
+      for (const b of blocks) {
+        let d; try { d = JSON.parse(b); } catch (e) { throw new Error(p + ': JSON-LD does not parse: ' + e.message); }
+        eq(d['@context'], 'https://schema.org', p + ' context');
+        const walk = (o) => { if (Array.isArray(o)) return o.forEach(walk); if (o && typeof o === 'object') { if (o['@type']) assert(known.has(o['@type']), `${p}: unexpected @type ${o['@type']}`); Object.values(o).forEach(walk); } };
+        walk(d);
+        const text = JSON.stringify(d);
+        assert(!/aggregateRating|"review"|hello@mnmwebsitesforyou/.test(text), p + ' no ratings, reviews or the wrong email');
+        for (const u of (text.match(/https?:\/\/[^"\s]+/g) || [])) assert(u.startsWith('https://'), p + ' https only: ' + u);
+      }
+    }
+  });
+
+  await test('indexnow: changed pages map to their sitemap URLs; the key file is live in the root', async () => {
+    const ix = require(path.join(ROOT, 'scripts/indexnow.cjs'));
+    const key = ix.findKey();
+    assert(/^[0-9a-f]{32}$/.test(key), 'key found');
+    const listed = ix.sitemapUrls(); const site = ix.site();
+    eq(JSON.stringify(ix.urlsFor(['index.html', 'terms/index.html', 'assets/css/site.css', 'thanks/index.html', 'work/avo-advertising/index.html', 'README.md'], site, listed)),
+      JSON.stringify([site + '/', site + '/terms/', site + '/work/avo-advertising/']), 'only changed pages that are in the sitemap');
+    const { ctx, page } = await openPage(browser, base);
+    const res = await page.request.get(base + '/' + key + '.txt');
+    eq(res.status(), 200, 'key file served'); eq((await res.text()).trim(), key, 'key file content');
+    await ctx.close();
   });
 
   await test('form: mobile keyboards get the right Enter key, capitals and spellcheck', async () => {

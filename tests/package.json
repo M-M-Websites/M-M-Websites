@@ -3,18 +3,22 @@
   "private": true,
   "description": "Regression, accessibility and behavior tests for the M&M Websites site",
   "scripts": {
-    "test": "npm run lint && node site.test.cjs",
-    "lint": "cd .. && stylelint -c tests/.stylelintrc.json \"assets/css/*.css\" && eslint -c tests/eslint.config.cjs assets/js tests/site.test.cjs tests/lighthouse.cjs scripts/stamp-assets.cjs && html-validate -c tests/.htmlvalidate.json index.html 404.html thanks/index.html \"work/*/index.html\" terms/index.html privacy/index.html refunds/index.html",
-    "lighthouse": "node lighthouse.cjs"
+    "test": "npm run lint && npm run typecheck && node site.test.cjs",
+    "lint": "cd .. && stylelint -c tests/.stylelintrc.json \"assets/css/*.css\" && eslint -c tests/eslint.config.cjs assets/js tests/site.test.cjs tests/lighthouse.cjs tests/live.cjs scripts/stamp-assets.cjs scripts/indexnow.cjs && html-validate -c tests/.htmlvalidate.json index.html 404.html thanks/index.html \"work/*/index.html\" terms/index.html privacy/index.html refunds/index.html",
+    "lighthouse": "node lighthouse.cjs",
+    "typecheck": "tsc -p tsconfig.json",
+    "live": "node live.cjs"
   },
   "devDependencies": {
     "@eslint/js": "^9.39.5",
+    "@types/node": "^22.20.8",
     "axe-core": "^4.10.0",
     "eslint": "^9.39.5",
     "globals": "^15.15.0",
     "html-validate": "^9.7.2",
     "playwright": "^1.48.0",
     "stylelint": "^16.26.1",
-    "stylelint-config-recommended": "^14.0.1"
+    "stylelint-config-recommended": "^14.0.1",
+    "typescript": "^5.9.3"
   }
 }

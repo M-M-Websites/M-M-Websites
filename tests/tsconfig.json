@@ -1,0 +1,16 @@
+{
+  "compilerOptions": {
+    "allowJs": true,
+    "checkJs": true,
+    "noEmit": true,
+    "target": "es2022",
+    "lib": ["es2022", "dom", "dom.iterable"],
+    "module": "nodenext",
+    "moduleResolution": "nodenext",
+    "types": ["node"],
+    "typeRoots": ["./node_modules/@types"],
+    "skipLibCheck": true,
+    "strict": false
+  },
+  "files": ["types/site-globals.d.ts", "../worker.js", "../scripts/stamp-assets.cjs", "lighthouse.cjs", "live.cjs", "../scripts/indexnow.cjs", "../assets/js/main.js", "../assets/js/config.js"]
+}
