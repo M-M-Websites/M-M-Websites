@@ -16,6 +16,11 @@ module.exports = [
     },
   },
   {
+    files: ['worker.js', 'asset-versions.js'], // Cloudflare Worker (ES modules)
+    languageOptions: { ecmaVersion: 2022, sourceType: 'module', globals: { ...globals.serviceworker } },
+    rules: { 'no-unused-vars': 'error' },
+  },
+  {
     files: ['tests/**/*.cjs', 'scripts/**/*.cjs'],
     languageOptions: { ecmaVersion: 2022, sourceType: 'commonjs', globals: { ...globals.node, ...globals.browser } }, // page.evaluate callbacks run in the browser
     rules: { 'no-unused-vars': ['error', { args: 'none', caughtErrors: 'none' }] },

@@ -1,5 +1,5 @@
-# Checks the live site after every push (once Cloudflare has deployed it) and every morning:
-# pages, security headers, redirects, sitemap, security.txt, the Stripe payment and billing links,
+# Checks the live site after every push (once Cloudflare has deployed it) and every 6 hours:
+# pages, security headers, redirects, sitemap, security.txt, the Stripe payment and billing links, links to other sites,
 # and a real browser with no console errors (tests/live.cjs). After a push it also tells IndexNow
 # search engines (Bing and others) which pages changed. A failure shows as a red check and GitHub
 # emails the repository owner.
@@ -9,7 +9,7 @@ on:
   push:
     branches: [main]
   schedule:
-    - cron: "43 6 * * *" # every day, 06:43 UTC
+    - cron: "23 */6 * * *" # every 6 hours: GitHub can delay or drop a scheduled run, so one a day is not enough
   workflow_dispatch:
 
 permissions:

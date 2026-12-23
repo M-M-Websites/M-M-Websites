@@ -12,5 +12,5 @@
     "skipLibCheck": true,
     "strict": false
   },
-  "files": ["types/site-globals.d.ts", "../worker.js", "../scripts/stamp-assets.cjs", "lighthouse.cjs", "live.cjs", "../scripts/indexnow.cjs", "../assets/js/main.js", "../assets/js/config.js"]
+  "files": ["types/site-globals.d.ts", "../worker.js", "../scripts/stamp-assets.cjs", "lighthouse.cjs", "live.cjs", "run.cjs", "../scripts/indexnow.cjs", "../assets/js/main.js", "../assets/js/config.js"]
 }

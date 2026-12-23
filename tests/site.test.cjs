@@ -29,7 +29,10 @@ const PORTAL_LINK = 'https://billing.stripe.com/p/login/7sY28qcdi8Bg29nbfEaEE00'
 const results = [];
 const assert = (cond, msg) => { if (!cond) throw new Error(msg); };
 const eq = (a, b, msg) => assert(a === b, `${msg}: expected ${JSON.stringify(b)}, got ${JSON.stringify(a)}`);
+const [SHARD, SHARDS] = (process.env.SHARD || '1/1').split('/').map(Number); // run.cjs splits the suite between processes
+let registered = 0;
 async function test(name, fn) {
+  if (registered++ % SHARDS !== SHARD - 1) return;
   const t0 = Date.now();
   try { await fn(); results.push({ name, ok: true }); console.log(`  ✓ ${name} (${Date.now() - t0}ms)`); }
   catch (e) { results.push({ name, ok: false, err: e }); console.log(`  ✗ ${name}\n      ${String(e.message).split('\n').join('\n      ')}`); }
@@ -822,7 +825,8 @@ async function launch() {
     await fillValid(hang.page);
     await hang.page.click('#f-submit');
     await hang.page.locator('#form-status.is-error').waitFor({ state: 'visible', timeout: 8000 });
-    assert(/didn.t send/i.test(await hang.page.locator('#form-status').innerText()), 'error after the timeout');
+    const slowText = await hang.page.locator('#form-status').innerText();
+    assert(/can.t tell whether your details arrived/i.test(slowText) && !/didn.t send/i.test(slowText), 'a timeout says it is unsure, not that nothing was sent: ' + slowText);
     assert(await hang.page.locator('#f-submit').isEnabled(), 'button usable again');
     eq(await hang.page.inputValue('#f-business'), 'Rivers Plumbing', 'details kept after a timeout');
     await hang.ctx.close();
@@ -1268,6 +1272,125 @@ async function launch() {
     await ctx.close();
   });
 
+  await test('large text: with the browser text size at 150% and 200%, no page scrolls sideways', async () => {
+    await Promise.all([24, 32].map(async (size) => {
+      const b = await chromium.launch({ ...(process.env.CHROME_PATH ? { executablePath: process.env.CHROME_PATH } : {}), args: [`--blink-settings=defaultFontSize=${size}`] });
+      const ctx = await b.newContext({ reducedMotion: 'reduce' });
+      const page = await ctx.newPage();
+      for (const route of [...PAGES, '/thanks/', '/missing-page/']) {
+        await page.goto(base + route, { waitUntil: 'load' });
+        eq(await page.evaluate(() => getComputedStyle(document.documentElement).fontSize), size + 'px', 'the setting applies');
+        for (const width of [320, 390, 768, 1280]) {
+          await page.setViewportSize({ width, height: 844 });
+          eq(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth), 0, `${route} at ${width}px with ${size}px text: sideways overflow`);
+        }
+      }
+      await b.close();
+    }));
+    assert(!/@media[^{]*\d+px\)/.test(fs.readFileSync(path.join(ROOT, 'assets/css/site.css'), 'utf8')), 'breakpoints are in em, so they follow the text size');
+  });
+
+  await test('phone in landscape: every menu link can be reached', async () => {
+    const { ctx, page } = await openPage(browser, base, { opts: { viewport: { width: 667, height: 375 }, isMobile: true, hasTouch: true } });
+    await page.locator('.nav__toggle').click();
+    const last = page.locator('#nav-list a').last();
+    await page.locator('#nav-list').evaluate((e) => { e.getAnimations().forEach((a) => a.finish()); e.scrollTop = e.scrollHeight; });
+    const box = await last.boundingBox();
+    assert(box.y >= 0 && box.y + box.height <= 375, 'last link fully on screen: ' + JSON.stringify(box));
+    await last.click();
+    assert(page.url().endsWith('#faq'), 'and it works');
+    await ctx.close();
+  });
+
+  await test('phone bar: never covers what the keyboard has focused', async () => {
+    const { ctx, page } = await openPage(browser, base, { opts: { viewport: { width: 390, height: 844 }, reducedMotion: 'reduce' } });
+    const bad = [];
+    for (let i = 0; i < 90; i++) {
+      await page.keyboard.press('Tab');
+      await page.waitForTimeout(120);
+      const o = await page.evaluate(() => {
+        const e = document.activeElement; const d = document.querySelector('#dock');
+        if (!e || e === document.body || d.contains(e) || !d.classList.contains('is-shown')) return null;
+        const q = (e.closest('.chip') || e).getBoundingClientRect();
+        return q.bottom > d.getBoundingClientRect().top + 1 && q.height < 600 ? (e.id || e.textContent.trim().slice(0, 30)) : null;
+      });
+      if (o) bad.push(o);
+    }
+    eq(bad.length, 0, 'covered by the phone bar: ' + bad.join(', '));
+    await ctx.close();
+  });
+
+  await test('screenshot viewer on a phone: wide screenshots are bigger than on the page and can be panned', async () => {
+    for (const reducedMotion of ['no-preference', 'reduce']) {
+    const { ctx, page, problems } = await openPage(browser, base, { route: '/work/avo-advertising/', opts: { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, reducedMotion } });
+    const inline = await page.locator('.cs-figure img').first().evaluate((e) => e.getBoundingClientRect().width);
+    await page.locator('.shot-zoom').first().click();
+    await page.waitForFunction(() => { const i = document.querySelector('.viewer__img'); return i && i.naturalWidth > 0 && i.classList.contains('is-wide'); });
+    await page.waitForFunction(() => document.querySelector('.viewer__pan').tabIndex === 0);
+    const v = await page.locator('.viewer__pan').evaluate((e) => ({ img: e.firstElementChild.getBoundingClientRect().width, scrolls: e.scrollWidth > e.clientWidth, tab: e.tabIndex, over: document.querySelector('.viewer').scrollWidth - document.querySelector('.viewer').clientWidth }));
+    assert(v.img > inline * 2, `shown at ${v.img}px, page shows ${inline}px`);
+    assert(v.scrolls && v.tab === 0, 'pannable by touch and keyboard'); eq(v.over, 0, 'only the picture area scrolls');
+    await page.locator('.viewer__hint').waitFor({ state: 'visible', timeout: 3000 });
+    await page.locator('.viewer__pan').focus();
+    await page.keyboard.press('ArrowRight');
+    await page.waitForFunction(() => document.querySelector('.viewer__pan').scrollLeft > 0);
+    await axe(page, 'viewer, phone');
+    await page.keyboard.press('Escape');
+    const n = await page.locator('.shot-zoom').count();
+    const tall = await page.$$eval('.shot-zoom img', (is) => is.findIndex((i) => i.height > i.width));
+    assert(tall > 0 && tall < n, 'there is a phone screenshot');
+    await page.locator('.shot-zoom').nth(tall).click();
+    await page.waitForFunction(() => { const i = document.querySelector('.viewer__img'); return i.naturalHeight > i.naturalWidth && !i.classList.contains('is-wide'); });
+    assert(await page.locator('.viewer__close').isVisible(), 'Close stays on screen');
+    eq(problems.length, 0, `errors: ${problems.join('; ')}`);
+    await ctx.close();
+    }
+    const d = await openPage(browser, base, { route: '/work/avo-advertising/', opts: { viewport: { width: 1440, height: 900 } } });
+    await d.page.locator('.shot-zoom').first().click();
+    await d.page.waitForFunction(() => document.querySelector('.viewer__img').naturalWidth > 0);
+    assert(!(await d.page.locator('.viewer__hint').isVisible()) && (await d.page.locator('.viewer__pan').getAttribute('tabindex')) === null, 'on a desktop it fits, with no hint or extra tab stop');
+    await d.ctx.close();
+  });
+
+  await test('form: if autofill touches the hidden anti-spam field, Send explains and works the next time', async () => {
+    const { ctx, page, formRequests } = await openPage(browser, base, { mock: (r) => r.fulfill({ status: 200, contentType: 'application/json', body: '{"success":"true"}' }) });
+    await fillValid(page);
+    await page.locator('input[name="_honey"]').evaluate((e) => { e.value = 'autofilled'; });
+    await page.click('#f-submit');
+    await page.locator('#form-status').waitFor({ state: 'visible' });
+    assert(/not sent yet/i.test(await page.locator('#form-status').innerText()), 'says it was not sent and why');
+    eq(formRequests.length, 0, 'nothing sent'); eq(await page.inputValue('#f-name'), 'Jordan Rivers', 'details kept');
+    await page.click('#f-submit');
+    await page.locator('#form-done').waitFor({ state: 'visible' });
+    eq(formRequests.length, 1, 'sent on the second press'); eq(formRequests[0].body._honey, '', 'field cleared');
+    await ctx.close();
+  });
+
+  await test('seo copy: describes the work and never promises rankings or results (CLAUDE.md)', async () => {
+    for (const p of require(path.join(ROOT, 'scripts/stamp-assets.cjs')).pages().concat('llms.txt')) {
+      const text = fs.readFileSync(path.join(ROOT, p), 'utf8').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
+      const m = /your business appears|puts your business (on|in front)|instead of a competitor|(?<!never |can’t |honestly )(promise|guarantee)d? (you )?(a |the )?(ranking|position|top|first)|rank (#|number )?(1|one|first)\b|get(s)? you found/i.exec(text);
+      assert(!m, `${p} promises a result: "${m && text.slice(Math.max(0, m.index - 40), m.index + 60)}"`);
+    }
+  });
+
+  await test('worker.js: only the version it really serves gets the year-long cache', async () => {
+    const { pathToFileURL } = require('url');
+    const stamp = require(path.join(ROOT, 'scripts/stamp-assets.cjs'));
+    const h = stamp.hashes();
+    eq(fs.readFileSync(path.join(ROOT, 'asset-versions.js'), 'utf8'), stamp.versionsModule(h), 'asset-versions.js is current (run node scripts/stamp-assets.cjs)');
+    assert(/^asset-versions\.js$/m.test(fs.readFileSync(path.join(ROOT, '.assetsignore'), 'utf8')), 'and is not published');
+    const worker = (await import(pathToFileURL(path.join(ROOT, 'worker.js')).href)).default;
+    const LONG = 'public, max-age=31536000, immutable';
+    const env = { ASSETS: { fetch: async () => new Response('file', { headers: { 'cache-control': LONG } }) } };
+    const cache = async (u) => (await worker.fetch(new Request('https://mnmwebsitesforyou.com' + u), env)).headers.get('cache-control');
+    for (const a of stamp.ASSETS) {
+      eq(await cache(`/${a}?v=${h[a]}`), LONG, a + ' current version');
+      for (const q of ['', '?v=0000000000']) eq(await cache(`/${a}${q}`), 'public, max-age=0, must-revalidate', `${a}${q} must be rechecked`);
+    }
+    eq(await cache('/assets/fonts/bricolage-grotesque-latin-var.woff2'), LONG, 'other files are untouched');
+  });
+
   await test('form: mobile keyboards get the right Enter key, capitals and spellcheck', async () => {
     const { ctx, page } = await openPage(browser, base);
     const a = (sel, k) => page.locator(sel).getAttribute(k);
@@ -1669,6 +1792,7 @@ async function launch() {
   server.close();
   cspServer.close();
   const failed = results.filter((r) => !r.ok);
+  if (process.env.SHARD) console.log(`SHARD-RESULT ${registered} ${results.length} ${results.length - failed.length}`);
   console.log(`\n${results.length - failed.length}/${results.length} passed${failed.length ? `, ${failed.length} failed` : ''}\n`);
   process.exit(failed.length ? 1 : 0);
 })().catch((e) => { console.error(e); process.exit(1); });

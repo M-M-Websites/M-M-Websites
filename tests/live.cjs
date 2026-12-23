@@ -1,4 +1,4 @@
-/* Checks the LIVE site (production), not a local copy. GitHub runs it after every push and once a day
+/* Checks the LIVE site (production), not a local copy. GitHub runs it after every push and every 6 hours
    (.github/workflows/live.yml); run it yourself with:  cd tests && npm run live
 
    --wait-for-deploy  first waits (up to 10 minutes) until the live home page links the current
@@ -6,7 +6,7 @@
    --base <url>       check another address (default: the canonical address in index.html)
 
    Fails on: a page that isn't 200, missing security headers, a redirect that changed, a sitemap URL
-   that doesn't load, an expiring security.txt, a Stripe payment or billing link that doesn't answer,
+   that doesn't load, an expiring security.txt, a Stripe payment or billing link that doesn't answer, a link to another site that's broken,
    or console errors / failed same-site requests in a real browser. */
 'use strict';
 const fs = require('fs');
@@ -21,6 +21,7 @@ const BASE = (arg('--base') || CANON).replace(/\/$/, '');
 const failures = [];
 const warnings = [];
 const fail = (msg) => { failures.push(msg); console.log('  ✗ ' + msg); };
+const warn = (msg) => { warnings.push(msg); console.log('  ! ' + msg); };
 const ok = (msg) => console.log('  ✓ ' + msg);
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const get = (url, opts = {}) => fetch(url, { redirect: 'manual', headers: { 'user-agent': 'mm-websites-live-check' }, ...opts });
@@ -87,8 +88,26 @@ async function stripeLinks() {
     let s = 0;
     try { s = (await fetch(u, { headers: { 'user-agent': 'Mozilla/5.0 (mm-websites-live-check)' } })).status; } catch (e) { s = 0; }
     if (s >= 200 && s < 400) ok(`Stripe link answers ${s}: ${u}`);
-    else if (s === 403 || s === 429) { warnings.push(`Stripe link ${u} answered ${s} (bot protection?): check it by hand`); console.log(`  ! ${u}: ${s}`); }
+    else if (s === 403 || s === 429) warn(`Stripe link ${u} answered ${s} (bot protection?): check it by hand`);
     else fail(`Stripe link not answering (${s || 'no response'}): ${u}. Check the Payment Link is still active in Stripe`);
+  }
+}
+
+/* links to other companies' sites (such as a client's live site from its case study) */
+async function outsideLinks() {
+  const found = new Map();
+  for (const p of stamp.pages()) {
+    for (const m of fs.readFileSync(path.join(ROOT, p), 'utf8').matchAll(/<a [^>]*href="(https:\/\/[^"]+)"/g)) {
+      if (!m[1].startsWith(CANON) && !/\.stripe\.com\//.test(m[1])) found.set(m[1], p); // Stripe has its own check
+    }
+  }
+  for (const [u, p] of found) {
+    let s = 0; let body = '';
+    try { const res = await fetch(u, { signal: AbortSignal.timeout(20000), headers: { 'user-agent': 'Mozilla/5.0 (mm-websites-live-check)' } }); s = res.status; body = await res.text(); } catch (e) { s = 0; }
+    if (s === 401 || s === 403 || s === 429) warn(`${u} (linked from ${p}) answered ${s}: check it by hand`);
+    else if (s < 200 || s >= 400) fail(`${u} (linked from ${p}) doesn't load (${s || 'no response'})`);
+    else ok(`${u} loads (linked from ${p})`);
+    if (u === 'https://avoad.com/' && s === 200 && !body.includes('Create More. Spend Smarter.')) warn('avoad.com is not the version our case study describes (no "Create More. Spend Smarter." price cards): deploy clients/avo-advertising');
   }
 }
 
@@ -117,9 +136,13 @@ async function browser() {
   console.log('Live check of ' + BASE);
   if (process.argv.includes('--wait-for-deploy')) await waitForDeploy();
   if (!failures.length) {
-    for (const step of [pages, redirects, sitemapAndSecurityTxt, stripeLinks, browser]) {
+    for (const step of [pages, redirects, sitemapAndSecurityTxt, stripeLinks, outsideLinks, browser]) {
       try { await step(); } catch (e) { fail(`${step.name}: ${e.message}`); }
     }
+  }
+  if (process.env.GITHUB_ACTIONS) { // show the findings on the run's page, not only in the log
+    for (const w of warnings) console.log('::warning title=Live site::' + w);
+    for (const f of failures) console.log('::error title=Live site::' + f);
   }
   if (warnings.length) console.log('\nWarnings:\n- ' + warnings.join('\n- '));
   if (failures.length) { console.error(`\n${failures.length} problem(s) on the live site:\n- ` + failures.join('\n- ')); process.exit(1); }
