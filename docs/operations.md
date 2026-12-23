@@ -19,7 +19,7 @@ What runs where, what watches it, and what to do when something breaks. For how 
 | Check | When | What it covers |
 |---|---|---|
 | **Tests** (`.github/workflows/test.yml`) | Every push to `main`, every pull request, and Mondays 09:17 UTC | Lint, type check, HTML validation, asset stamps, and the full Playwright + axe-core suite with the newest Chromium. |
-| **Live site** (`.github/workflows/live.yml`) | Every push (after the deploy lands) and every day 06:43 UTC | Waits until the live site serves the pushed version, then checks every page, security headers, redirects, the sitemap, `security.txt`, both Stripe Payment Links and Manage billing, and a real phone browser with no console errors. After a push it also tells IndexNow search engines which pages changed. |
+| **Live site** (`.github/workflows/live.yml`) | Every push (after the deploy lands) and every 6 hours (GitHub can delay or drop a scheduled run) | Waits until the live site serves the pushed version, then checks every page, security headers, redirects, the sitemap, `security.txt`, both Stripe Payment Links and Manage billing, links to other sites (such as avoad.com), and a real phone browser with no console errors. After a push it also tells IndexNow search engines which pages changed. |
 
 A failed check shows a red ✗ on the commit in GitHub, and GitHub emails the account that owns the workflow. Open the failed run and read the last lines of the failing step: each problem is written in plain words.
 
@@ -44,6 +44,10 @@ npm run lighthouse    # Lighthouse on every page, phone and desktop
 
 Open the Stripe Dashboard > Payment Links and check the link is still **active**. The Live site check reads the links from the live home page, so it tests exactly what visitors click. Don't change prices or create new links without updating `CLAUDE.md`, `index.html` and the tests together. (A 403 or 429 is reported as a warning: that's usually Stripe's bot protection, so check the link by hand.)
 
+### The "Live site" check says a link to another site doesn't load
+
+The message names the link and the page it's on. If it's a client's site, check that site first. A warning that avoad.com "is not the version our case study describes" means `clients/avo-advertising` has changes that haven't been deployed: run `npx wrangler deploy` in that folder, or connect Workers Builds with that root directory.
+
 ### Project requests aren't arriving
 
 1. Check `assets/js/config.js` still has `formEmail: 'mnmwebsitesforyou@gmail.com'`.
@@ -61,6 +65,6 @@ The Live site check fails 45 days before the `Expires` date in `.well-known/secu
 ## Routine edits
 
 - **Contact settings:** edit `assets/js/config.js`. Nothing else to run; browsers re-check it on every visit.
-- **Styles or main script:** after editing `assets/css/site.css` or `assets/js/main.js`, run `node scripts/stamp-assets.cjs` (the Tests check fails if you forget).
+- **Styles or main script:** after editing `assets/css/site.css` or `assets/js/main.js`, run `node scripts/stamp-assets.cjs` (the Tests check fails if you forget). It also writes `asset-versions.js`, which the Worker uses to give the year-long cache only to the version it really serves.
 - **A page's content:** update its `<lastmod>` in `sitemap.xml` (and, for case studies, the dates in the page); the Tests check says which.
 - **New case study:** use the `case-study` skill, or follow *Adding a portfolio project* in the README.

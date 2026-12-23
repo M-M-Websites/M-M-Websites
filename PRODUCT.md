@@ -29,7 +29,7 @@ Fully managed for one flat price. Every client pays $999.99 once for setup and $
 
 - Services: custom hand-built websites, booking/quote forms, search basics, launch (domain, hosting, Google Business Profile help), monthly updates.
 - Business rules in `CLAUDE.md` are binding: clients do not own the site, code, hosting or domain; non-payment takes the site offline and pauses the domain; payment methods are cards, Apple Pay and Link only.
-- Pages: home, Legendary Detailing case study, Terms, Privacy, Refunds, 404.
+- Pages: home, two case studies (Legendary Detailing and AVO Advertising), Terms, Privacy, Refunds, a thank-you page and 404.
 - The Playwright + axe suite (`tests/`) and Lighthouse 100 for Accessibility, Best Practices and SEO must keep passing.
 
 ## Brand Commitments

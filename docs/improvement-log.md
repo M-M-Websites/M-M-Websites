@@ -113,3 +113,17 @@ Follow-up the same day: the first GitHub Actions run used Chromium 159, which no
 9. Structured-data test: every JSON-LD block on every page parses, uses schema.org, names known types, links only https and has no ratings, reviews or the wrong email.
 10. `docs/operations.md`: what runs where, what watches it, and step-by-step fixes for a site that won't load, a Stripe link that stops answering, missing project requests, a failed deploy and an expiring `security.txt`.
 
+## 2026-12-23
+
+1. Large text: with the browser's text size doubled, every page scrolled sideways, by up to 580px. Breakpoints are now in `em`, so the layout steps down with the visitor's text size, and long words and buttons wrap. Tested on every page at 150% and 200%, 320px to 1280px (WCAG 1.4.4). Nothing changes at normal text size.
+2. SEO copy: "Your business appears for the searches your customers really type... instead of a competitor" and similar lines promised a result, which `CLAUDE.md` rules out. The hero, the SEO section and the FAQ answer (with its JSON-LD twin) now describe the work. A test fails if such a promise comes back. No prices or terms changed.
+3. "View full size" on phones showed desktop screenshots smaller than the page did (318px against 358px). They now open at 900px in an area you can swipe or scroll with the keyboard, with a hint.
+4. The phone menu scrolls when it is taller than the screen, so the last links can be reached in landscape.
+5. The phone bar no longer covers what the keyboard has focused (the last FAQ questions and "Add SEO to my plan" were hidden behind it; WCAG 2.4.11).
+6. The form never ignores Send silently: if autofill touches the hidden anti-spam field, it says so, clears it and sends on the next press.
+7. A request that times out says "we can't tell whether your details arrived" instead of claiming they didn't.
+8. Fix to the December 21 caching: while a deploy spreads, a location with the old file could answer a request for the new version, and the browser would keep it for a year. The Worker now gives the year-long cache only when the version asked for is the one it serves (`asset-versions.js`, written by `scripts/stamp-assets.cjs`).
+9. Live site check: every 6 hours instead of daily, because the first daily run on December 23 never started. It also checks links to other sites, warns if avoad.com isn't the version the case study describes, and shows its findings on the run's page.
+10. `npm test` runs the suite in up to 4 parallel processes and fails if they don't between them run every test exactly once. The Worker is linted too.
+
+Tried and dropped: preloading the second font. First paint came 0.15 seconds sooner, but the largest content did not, and on a case study it came slightly later.
