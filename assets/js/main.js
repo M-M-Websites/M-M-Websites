@@ -82,7 +82,19 @@
     var vImg = el('img', { 'class': 'viewer__img', alt: '' });
     var vCap = el('p', { 'class': 'viewer__cap' });
     var vClose = el('button', { type: 'button', 'class': 'viewer__close' }, 'Close');
-    viewer.append(vClose, vCap);
+    var vPan = el('div', { 'class': 'viewer__pan' });
+    var vHint = el('p', { 'class': 'viewer__hint' }, 'Swipe the picture to look around.');
+    viewer.append(vClose, vPan, vHint, vCap);
+    // bigger than the screen: say so, and let the keyboard scroll it
+    var fitPan = function () {
+      var scrolls = vPan.scrollWidth > vPan.clientWidth + 1 || vPan.scrollHeight > vPan.clientHeight + 1;
+      vHint.hidden = !scrolls;
+      if (scrolls) { vPan.tabIndex = 0; vPan.setAttribute('role', 'region'); vPan.setAttribute('aria-label', 'Screenshot, scroll to look around'); }
+      else { vPan.removeAttribute('tabindex'); vPan.removeAttribute('role'); vPan.removeAttribute('aria-label'); }
+    };
+    vImg.addEventListener('load', function () { vImg.classList.toggle('is-wide', vImg.naturalWidth > vImg.naturalHeight); fitPan(); });
+    // sizes can settle a frame later (or change when the phone is turned), so watch them instead of measuring once
+    if (window.ResizeObserver) { var ro = new ResizeObserver(function () { if (viewer.open) fitPan(); }); ro.observe(vPan); ro.observe(vImg); }
     document.body.appendChild(viewer);
     var lastTrigger = null;
     var largest = function (img) {
@@ -102,11 +114,13 @@
         lastTrigger = btn;
         vImg.src = largest(img);
         vImg.alt = img.alt;
-        viewer.insertBefore(vImg, vCap);
+        vHint.hidden = true;
+        vPan.appendChild(vImg);
         var cap = img.closest('figure') && $('figcaption', img.closest('figure'));
         vCap.textContent = cap ? cap.textContent.trim() : '';
         vCap.hidden = !vCap.textContent;
         viewer.showModal();
+        vPan.scrollTop = 0; vPan.scrollLeft = 0;
         vClose.focus();
       });
     });
@@ -569,7 +583,11 @@
     }
 
     var data = payload();
-    if (data._honey) return; // a bot filled the hidden field
+    if (data._honey) { // the hidden anti-spam field: usually a bot, but a browser's autofill can touch it too
+      form.elements._honey.value = '';
+      setStatus('warn', ['Not sent yet: something, often a browser’s autofill, filled in a hidden anti-spam field. We’ve cleared it, so please press Send again.'].concat(fallbackNodes()));
+      return;
+    }
 
     if (!connected) {
       var nodes = ['Not sent. This form isn’t connected to an inbox yet, so your details stayed on this page and nothing was sent.'];
@@ -633,7 +651,11 @@
       form.hidden = true;
       done.hidden = false;
       done.focus();
-    }).catch(function () {
+    }).catch(function (err) {
+      if (err && err.name === 'AbortError') { // no answer in time: it may or may not have arrived
+        setStatus('error', ['This is taking too long, so we can’t tell whether your details arrived. Everything you typed is still here: please press Send again. If we get it twice, that’s fine.'].concat(fallbackNodes()));
+        return;
+      }
       setStatus('error', ['Sorry, your details didn’t send. Nothing is lost: everything you typed is still here, so please try again in a moment.'].concat(fallbackNodes()));
     }).then(function () {
       sending = false;
