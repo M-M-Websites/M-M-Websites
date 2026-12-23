@@ -15,6 +15,7 @@ wrangler.toml
 wrangler.json
 wrangler.jsonc
 worker.js
+asset-versions.js
 package.json
 package-lock.json
 *.md

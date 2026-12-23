@@ -1,3 +1,5 @@
+import { VERSIONS } from "./asset-versions.js"; // written by scripts/stamp-assets.cjs
+
 // Paths that have no page of their own but that people (or crawlers trimming a URL) try.
 // /work/ is what the case study breadcrumbs point at; the others are short links that are easy
 // to say on a call or put in an email (mnmwebsitesforyou.com/pricing). Each goes to its section.
@@ -68,6 +70,13 @@ export default {
       const loc = res.headers.get("location");
       const next = loc && new URL(loc, url);
       if (next && next.origin === url.origin && next.pathname === url.pathname + "/") return redirect(next.toString(), 301);
+    }
+    // site.css?v=<hash> and main.js?v=<hash> are cached for a year (_headers). While a deploy spreads, a new page
+    // can ask a location that still has the old file: don't let a browser keep that mismatch.
+    const version = VERSIONS[url.pathname];
+    if (version && url.searchParams.get("v") !== version) {
+      res = new Response(res.body, res);
+      res.headers.set("Cache-Control", "public, max-age=0, must-revalidate");
     }
     // The *.workers.dev address is a backup for troubleshooting (see README); keep it out of search results.
     if (url.hostname.endsWith(".workers.dev")) {

@@ -40,6 +40,12 @@ function stamp(html, h) {
   return out;
 }
 
+/* worker.js reads these, to give the year-long cache only to the version it really serves */
+const VERSIONS_FILE = path.join(ROOT, 'asset-versions.js');
+function versionsModule(h) {
+  return '// Written by scripts/stamp-assets.cjs. Do not edit.\nexport const VERSIONS = ' + JSON.stringify(Object.fromEntries(ASSETS.map((a) => ['/' + a, h[a]])), null, 2) + ';\n';
+}
+
 function main() {
   const check = process.argv.includes('--check');
   const h = hashes();
@@ -53,6 +59,11 @@ function main() {
       if (!check) fs.writeFileSync(file, next);
     }
   }
+  const mod = versionsModule(h);
+  if (!fs.existsSync(VERSIONS_FILE) || fs.readFileSync(VERSIONS_FILE, 'utf8') !== mod) {
+    stale.push('asset-versions.js');
+    if (!check) fs.writeFileSync(VERSIONS_FILE, mod);
+  }
   if (check && stale.length) {
     console.error('Out of date asset links in: ' + stale.join(', ') + '\nRun: node scripts/stamp-assets.cjs');
     process.exit(1);
@@ -61,4 +72,4 @@ function main() {
 }
 
 if (require.main === module) main();
-module.exports = { pages, hashes, stamp, ASSETS };
+module.exports = { pages, hashes, stamp, versionsModule, ASSETS };
