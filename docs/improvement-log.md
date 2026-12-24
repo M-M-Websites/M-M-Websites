@@ -127,3 +127,18 @@ Follow-up the same day: the first GitHub Actions run used Chromium 159, which no
 10. `npm test` runs the suite in up to 4 parallel processes and fails if they don't between them run every test exactly once. The Worker is linted too.
 
 Tried and dropped: preloading the second font. First paint came 0.15 seconds sooner, but the largest content did not, and on a case study it came slightly later.
+
+## 2026-12-24
+
+1. If `main.js` fails to load (a weak signal, a hiccup during a deploy), the page goes back to its no-JavaScript version. Before, 19 blocks of the home page stayed invisible and the phone menu was gone. The inline script in `<head>` does it, so its hash in `_headers` changed.
+2. If `config.js` fails to load, the form sends to the address it already posts to and the email link shows. Before, it said "This form isn't connected yet" and showed no way to get in touch.
+3. `tests/browsers.cjs`: every page and the main journeys (menu, form, FAQ, screenshot viewer) in WebKit, on an iPhone profile, and Firefox, on GitHub for every push and weekly. Until now everything was only tested in Chromium.
+4. New page `/seo/`: what the SEO plan includes each month, what every website already includes, what we won't promise, the price and the same Stripe link. Facts are from the home page and `CLAUDE.md`. `/seo` used to redirect to the home page section.
+5. When a request can't be sent, the message offers "email us these details": one tap opens an email with everything already typed.
+6. Printing: text that hadn't scrolled into view printed blurred, and the FAQ answers printed blank, because printing caught their opening animation at the first frame. (The December 16 entry said they print open: they opened, but invisibly.)
+7. Case study wording: removed "Any static host can serve it as-is" and "Easy for the owner to keep honest", which suggested a client can move or run the site. The ownership test catches that kind of wording now.
+8. Addresses typed with capitals (`/Terms/`) and common guesses (`/about`, `/portfolio`, `/contact-us`...) reach the right page; `/index.html` addresses redirect permanently.
+9. `.github` was being published with the site (nothing secret: the repository is public). It is now in `.assetsignore`, a test fails if any file that isn't part of a website would be published, and the live check confirms working files return 404.
+10. Every page of the client previews in `clients/` is tested under our own security headers, which once broke a preview's video (December 18).
+
+The timed live check now runs by itself: December 23 at 19:04 UTC and December 24 at 06:17 UTC, both healthy.

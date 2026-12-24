@@ -3,8 +3,8 @@
 The studio website for **M&M Websites**, a small web design studio that designs and hand-builds fast, mobile-first websites for local service businesses: detailers, trades, salons, restaurants and similar.
 
 - **Stack:** hand-written HTML, CSS and vanilla JavaScript. No framework, no build step. Live as a Cloudflare Worker with Static Assets (`mnm-websites`). Wrangler can deploy it; Netlify still works as an alternative.
-- **Pages:** home (`index.html`), the Legendary Detailing and AVO Advertising case studies (`work/legendary-detailing/`, `work/avo-advertising/`), the Terms of Service (`terms/`), Privacy Policy (`privacy/`) and Refund and Cancellation Policy (`refunds/`) pages, and a branded `404.html`.
-- **Quality:** Stylelint, ESLint and HTML validation, a type check, then an 89-test Playwright + axe-core suite, all passing, run on GitHub for every push and weekly (`.github/workflows/test.yml`). The live site is checked after every deploy and every 6 hours (`.github/workflows/live.yml`). See `docs/operations.md` for what to do when something breaks. Lighthouse 100 for Accessibility, Best Practices and SEO on every page, mobile and desktop (see *Testing*).
+- **Pages:** home (`index.html`), SEO services (`seo/`), the Legendary Detailing and AVO Advertising case studies (`work/legendary-detailing/`, `work/avo-advertising/`), the Terms of Service (`terms/`), Privacy Policy (`privacy/`) and Refund and Cancellation Policy (`refunds/`) pages, and a branded `404.html`.
+- **Quality:** Stylelint, ESLint and HTML validation, a type check, then a 97-test Playwright + axe-core suite, all passing, run on GitHub for every push and weekly (`.github/workflows/test.yml`). The live site is checked after every deploy and every 6 hours (`.github/workflows/live.yml`). See `docs/operations.md` for what to do when something breaks. Lighthouse 100 for Accessibility, Best Practices and SEO on every page, mobile and desktop (see *Testing*).
 
 ---
 
@@ -68,7 +68,8 @@ The site is a Cloudflare Worker named `mnm-websites` with Static Assets. The Wor
 - `https://mnmwebsitesforyou.com`
 - `https://www.mnmwebsitesforyou.com` (301 to the bare domain, handled in `worker.js`)
 - Policy aliases: `/privacy-policy`, `/tos`, `/terms-of-service`, `/terms-and-conditions`, `/refund-policy`, `/cancellation` and similar (301 to the real page). Short links and aliases ignore capitals.
-- Short links: `/pricing`, `/seo`, `/services`, `/process`, `/faq`, `/contact` and `/start` (301 to their home page section), and `/billing` (302 to Manage billing, the Stripe Customer Portal)
+- Guessed names: `/home`, `/about`, `/portfolio`, `/prices`, `/faqs`, `/contact-us`, `/quote`, `/seo-services` (301), and any page address typed with capitals (`/Terms/`)
+- Short links: `/pricing`, `/services`, `/process`, `/faq`, `/contact` and `/start` (301 to their home page section), and `/billing` (302 to Manage billing, the Stripe Customer Portal)
 - `/work/` (301 to `/#work`, the Featured work section) and slashless page URLs such as `/privacy` (301 to `/privacy/`; static assets alone would send a temporary 307)
 - Preview: `https://mnm-websites.mnmwebsitesforyou.workers.dev` (sent with `X-Robots-Tag: noindex`, so it stays out of search results)
 
@@ -136,6 +137,7 @@ npx playwright install chromium   # or set CHROME_PATH to an existing Chrome/Chr
 npm test
 npm run typecheck    # TypeScript checks the Worker, main.js and the tooling (also part of npm test)
 npm run live         # checks the LIVE site: pages, headers, redirects, Stripe and outside links, a real browser
+npm run browsers     # the main journeys in Safari's engine (WebKit) and Firefox; GitHub runs it on every push
 npm run lighthouse   # every page, phone and desktop: fails under 100 for Accessibility, Best Practices or SEO, or under 90 Performance
 ```
 
@@ -169,7 +171,7 @@ The suite starts its own static server and checks:
 - **Case study:** every screenshot opens full size in a dialog (Escape, Close or a tap outside closes it, focus returns); the Legendary Detailing test count is the checked one.
 - **FAQ:** each answer has a *Copy link to this answer* button.
 - **Form keyboards:** Enter shows *Next*, names get capitals, email and website get no capitals or spellcheck.
-- **worker.js:** `www` redirects to the bare domain for any domain, keeping the path and query; `/work/` and the short links (`/pricing`, `/seo`, `/contact`...) go to their sections and `/billing` to Manage billing; the trailing-slash redirect is permanent (unit-tested with a mock of the assets binding).
+- **worker.js:** `www` redirects to the bare domain for any domain, keeping the path and query; `/work/` and the short links (`/pricing`, `/contact`...) go to their sections and `/billing` to Manage billing; the trailing-slash redirect is permanent (unit-tested with a mock of the assets binding).
 - **Discovery:** `llms.txt` links every FAQ answer, the sitemap lists the case study screenshots, and the business JSON-LD has a contact point.
 - **Policy pages:** every section ends with *Back to contents*; `Cross-Origin-Resource-Policy: same-origin` is set.
 - **Form extras:** every field has a sensible length limit, a counter appears near the message limit, and the confirmation lists what was sent.
