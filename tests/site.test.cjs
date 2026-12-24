@@ -19,7 +19,7 @@ const HEADERS = fs.readFileSync(path.join(ROOT, '_headers'), 'utf8');
 const CSP = (HEADERS.match(/Content-Security-Policy:\s*(.+)/) || [])[1];
 const PERMISSIONS = (HEADERS.match(/Permissions-Policy:\s*(.+)/) || [])[1];
 const SITE = (fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8').match(/<link rel="canonical" href="([^"]+)"/) || [])[1];
-const PAGES = ['/', '/work/legendary-detailing/', '/work/avo-advertising/', '/terms/', '/privacy/', '/refunds/'];
+const PAGES = ['/', '/seo/', '/work/legendary-detailing/', '/work/avo-advertising/', '/terms/', '/privacy/', '/refunds/'];
 const PAY_LINK = 'https://buy.stripe.com/aFa6oGcdibNs7tHbfEaEE01';
 const SEO_LINK = 'https://buy.stripe.com/8x2eVc5OU8Bg9BP1F4aEE02';
 const PRICES = ['$1,074.98', '$249.99', '$74.99', '$999.99'];
@@ -661,7 +661,7 @@ async function launch() {
 
   /* 12c. Business rule: clients do not own the site, code or domain */
   await test('ownership: no page promises clients the site, code or domain; the FAQ says what happens if they stop paying', async () => {
-    const banned = /you own (the|your) (site|website|domain|code)|yours to keep|in your name|hand (it|them|the files)? ?over|hand it to someone|move it any ?time|code (is|are) yours|website and its code are yours/i;
+    const banned = /you own (the|your) (site|website|domain|code)|yours to keep|in your name|hand (it|them|the files)? ?over|hand it to someone|move it any ?time|code (is|are) yours|website and its code are yours|any (static |web )?host (can|could|will)|host(ed)? (it )?anywhere/i;
     for (const route of [...PAGES, '/missing-page/']) {
       const { ctx, page } = await openPage(browser, base, { route });
       const text = await page.evaluate(() => document.body.innerText + ' ' + [...document.querySelectorAll('meta[content], [alt]')].map((m) => m.getAttribute('content') || m.getAttribute('alt')).join(' '));
@@ -792,7 +792,7 @@ async function launch() {
       eq(violations.length, 0, `${route} CSP violations: ${violations}`);
       const real = route === '/missing-page/' ? problems.filter((p) => !p.includes('/missing-page/') && !/status of 404/.test(p)) : problems;
       eq(real.length, 0, `${route} errors under CSP: ${real.join('; ')}`);
-      if (route !== '/missing-page/') eq(await page.evaluate(() => document.documentElement.className), 'js', `${route} inline script allowed by its hash`);
+      if (route !== '/missing-page/') eq(await page.evaluate(() => document.documentElement.className), 'js ready', `${route} inline script allowed by its hash`);
       if (route === '/') {
         await fillValid(page);
         await page.click('#f-submit');
@@ -851,9 +851,9 @@ async function launch() {
       const { ctx, page } = await openPage(browser, base, { route, opts: { viewport: { width: 1440, height: 900 } } });
       const firstNav = await page.locator('#nav-list a').first();
       eq((await firstNav.innerText()).replace(/\s+/g, ' ').trim(), 'SEO services', `${route} header`);
-      assert(/#seo$/.test(await firstNav.getAttribute('href')), `${route} header link`);
+      assert((route === '/seo/' ? /^\.\/$/ : /#seo$/).test(await firstNav.getAttribute('href')), `${route} header link`); // the SEO page marks itself
       eq(await page.locator('.footer a.nav__seo').count(), 1, `${route} footer`);
-      if (route !== '/') {
+      if (route !== '/' && route !== '/seo/') {
         await firstNav.click();
         await page.waitForLoadState('networkidle');
         eq(new URL(page.url()).hash, '#seo', `${route} lands on the SEO section`);
@@ -1006,7 +1006,7 @@ async function launch() {
     const worker = (await import(pathToFileURL(path.join(ROOT, 'worker.js')).href)).default;
     const env = { ASSETS: { fetch: async () => new Response('page', { status: 200 }) } };
     const home = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
-    const map = { work: 'work', pricing: 'pricing', seo: 'seo', services: 'services', process: 'process', faq: 'faq', contact: 'start', start: 'start' };
+    const map = { work: 'work', pricing: 'pricing', services: 'services', process: 'process', faq: 'faq', contact: 'start', start: 'start' };
     for (const [p, id] of Object.entries(map)) {
       assert(home.includes(`id="${id}"`), `#${id} exists on the home page`);
       for (const path2 of ['/' + p, '/' + p + '/']) {
@@ -1389,6 +1389,121 @@ async function launch() {
       for (const q of ['', '?v=0000000000']) eq(await cache(`/${a}${q}`), 'public, max-age=0, must-revalidate', `${a}${q} must be rechecked`);
     }
     eq(await cache('/assets/fonts/bricolage-grotesque-latin-var.woff2'), LONG, 'other files are untouched');
+  });
+
+  await test('resilience: if main.js never loads, everything is visible and the menu and form still work', async () => {
+    for (const [route, width] of [['/', 390], ['/', 1280], ['/work/avo-advertising/', 390]]) {
+      const ctx = await browser.newContext({ viewport: { width, height: 844 } });
+      const page = await ctx.newPage();
+      await page.route('**/main.js*', (r) => r.abort());
+      await page.goto(base + route, { waitUntil: 'load' });
+      await page.waitForFunction(() => document.documentElement.classList.contains('no-js'));
+      const o = await page.evaluate(() => ({ hidden: [...document.querySelectorAll('main *')].filter((e) => +getComputedStyle(e).opacity < 0.1 && e.textContent.trim() && !e.closest('[hidden], [aria-hidden="true"]')).length, menu: [...document.querySelectorAll('#nav-list a')].every((a) => a.offsetParent), over: document.documentElement.scrollWidth - innerWidth }));
+      eq(o.hidden, 0, `${route} ${width}px: invisible text`); assert(o.menu, `${route} ${width}px: menu links reachable`); eq(o.over, 0, `${route} ${width}px: overflow`);
+      if (route === '/') assert(await page.locator('#project-form').evaluate((f) => f.action.startsWith('https://formsubmit.co/') && f.method === 'post'), 'the form posts the plain way');
+      await ctx.close();
+    }
+    const { ctx, page } = await openPage(browser, base);
+    eq(await page.evaluate(() => document.documentElement.className), 'js ready', 'normally the script takes over');
+    await ctx.close();
+  });
+
+  await test('resilience: if config.js never loads, the form still sends to the real inbox and the email shows', async () => {
+    const ctx = await browser.newContext(); const page = await ctx.newPage(); const sent = [];
+    await page.route('**/config.js*', (r) => r.abort());
+    await page.route('https://formsubmit.co/**', (r) => { sent.push(r.request().url()); return r.fulfill({ status: 200, contentType: 'application/json', body: '{"success":"true"}' }); });
+    await page.goto(base + '/', { waitUntil: 'networkidle' });
+    assert(!(await page.locator('#form-offline').isVisible()), 'no "not connected" note');
+    assert(await page.locator('#direct a[href^="mailto:mnmwebsitesforyou@gmail.com"]').isVisible(), 'email link shown');
+    await fillValid(page); await page.click('#f-submit'); await page.locator('#form-done').waitFor({ state: 'visible' });
+    eq(sent.join(), 'https://formsubmit.co/ajax/' + encodeURIComponent('mnmwebsitesforyou@gmail.com'), 'sent to the real inbox');
+    await ctx.close();
+  });
+
+  await test('form failure: one tap emails everything already typed', async () => {
+    const { ctx, page } = await openPage(browser, base, { mock: (r) => r.fulfill({ status: 500, body: 'no' }) });
+    await fillValid(page); await page.fill('#f-message', 'Line one\nR&D? 100% yes ' + 'x'.repeat(2000)); await page.click('#f-submit');
+    const link = page.locator('#form-status a', { hasText: 'email us these details' });
+    await link.waitFor({ state: 'visible' });
+    const u = new URL(await link.getAttribute('href'));
+    eq(u.pathname, 'mnmwebsitesforyou@gmail.com', 'to the business inbox'); eq(u.searchParams.get('subject'), 'New project request: Rivers Plumbing', 'subject');
+    const body = u.searchParams.get('body');
+    for (const t of ['Name: Jordan Rivers', 'Email: jordan@example.com', 'Phone: 555-0123', 'Needs: A new website, Booking or quote form', 'Timeline: Within a month', 'Line one\nR&D? 100% yes']) assert(body.includes(t), 'email has: ' + t);
+    assert(body.length < 1700, 'long messages are shortened so mail apps accept the link');
+    await ctx.close();
+  });
+
+  await test('print: the moment printing starts, no text is blurred, faded or missing', async () => {
+    const { ctx, page } = await openPage(browser, base, { opts: { viewport: { width: 1024, height: 768 } } });
+    await page.emulateMedia({ media: 'print' });
+    const o = await page.evaluate(() => { // the state at the instant the print dialog takes its picture
+      window.dispatchEvent(new Event('beforeprint'));
+      const bad = [...document.querySelectorAll('main *')].filter((e) => { const s = getComputedStyle(e); return e.offsetParent && e.textContent.trim() && !e.closest('[aria-hidden="true"]') && (+s.opacity < 1 || s.filter !== 'none'); }).map((e) => e.className || e.tagName);
+      return { bad, running: document.getAnimations().length, open: document.querySelectorAll('.qa[open]').length, all: document.querySelectorAll('.qa').length };
+    });
+    eq(o.bad.length, 0, 'blurred or faded: ' + o.bad.slice(0, 5)); eq(o.running, 0, 'no animation running'); eq(o.open, o.all, 'every answer open');
+    await ctx.close();
+  });
+
+  await test('seo page: says what is included, the real price, one payment link, and no promises', async () => {
+    const { ctx, page, problems } = await openPage(browser, base, { route: '/seo/' });
+    eq(await page.locator('#seo-pay-link').getAttribute('href'), SEO_LINK, 'SEO payment link');
+    const text = await page.locator('main').innerText();
+    eq(JSON.stringify([...new Set(text.match(/\$[\d,.]*\d/g))]), JSON.stringify(['$249.99']), 'only the SEO price');
+    for (const t of [/Search Console/, /Google Business Profile/, /report/i, /nobody can honestly promise/, /on top of your website plan/]) assert(t.test(text), 'says ' + t);
+    const ld = (await page.$$eval('script[type="application/ld+json"]', (ss) => ss.map((x) => JSON.parse(x.textContent)))).find((x) => x['@type'] === 'Service');
+    eq(ld.offers.price, '249.99', 'structured price');
+    eq(await page.locator('#nav-list a[aria-current="page"]').innerText().then((x) => x.replace(/\s+/g, ' ')), 'SEO services', 'marked in the menu');
+    await page.locator('.cs-cta .btn--red').click();
+    await page.waitForLoadState('networkidle');
+    assert(await page.locator('input[name="needs"][data-key="seo"]').isChecked(), 'Ask about SEO opens the form with SEO ticked');
+    await page.locator('#seo .seo__more a').click(); await page.waitForLoadState('networkidle');
+    assert(page.url().endsWith('/seo/'), 'and the home page links here');
+    eq(problems.length, 0, `errors: ${problems.join('; ')}`);
+    await ctx.close();
+  });
+
+  await test('worker.js: capitals, guessed names and index.html reach the one real address', async () => {
+    const { pathToFileURL } = require('url');
+    const worker = (await import(pathToFileURL(path.join(ROOT, 'worker.js')).href)).default;
+    const real = new Set(['/', '/terms/', '/seo/', '/work/avo-advertising/']);
+    const env = { ASSETS: { fetch: async (q) => { const p = new URL(q.url).pathname; if (real.has(p)) return new Response('page'); if (real.has(p + '/')) return new Response(null, { status: 307, headers: { location: p + '/' } }); if (/index\.html$/.test(p) && real.has(p.replace(/index\.html$/, ''))) return new Response(null, { status: 307, headers: { location: p.replace(/index\.html$/, '') } }); return new Response('lost', { status: 404 }); } } };
+    const S = 'https://mnmwebsitesforyou.com';
+    for (const [from, to] of Object.entries({ '/Terms/': '/terms/', '/TERMS?x=Y': '/terms?x=Y', '/Work/AVO-Advertising/': '/work/avo-advertising/', '/index.html': '/', '/terms/index.html': '/terms/', '/seo-services': '/seo/', '/Contact-Us': '/#start', '/portfolio/': '/#work', '/about': '/#why', '/home': '/' })) {
+      const q = await worker.fetch(new Request(S + from), env);
+      eq(q.status, 301, from + ' permanent'); eq(q.headers.get('location'), S + to, from + ' target');
+    }
+    for (const p of ['/seo/', '/terms/']) eq((await worker.fetch(new Request(S + p), env)).status, 200, p + ' served');
+    for (const p of ['/nope', '/Nope']) eq((await worker.fetch(new Request(S + p), env)).status, 404, p + ' is still not found');
+  });
+
+  await test('publishing: only website files would be public', async () => {
+    const rules = fs.readFileSync(path.join(ROOT, '.assetsignore'), 'utf8').split('\n').map((l) => l.trim()).filter((l) => l && !l.startsWith('#'));
+    const ignored = (f) => f.split('/').some((part) => rules.some((g) => (g.startsWith('*') ? part.endsWith(g.slice(1)) : part === g)));
+    const files = execFileSync('git', ['ls-files', '-co', '--exclude-standard'], { cwd: ROOT, encoding: 'utf8' }).split('\n').filter((f) => f && !ignored(f));
+    const web = /\.(html|css|js|webp|jpe?g|png|svg|gif|avif|ico|woff2?|webm|mp4|webmanifest|xml|pdf)$/; const text = /(^|\/)(robots|llms|OFL|three-LICENSE|[0-9a-f]{32})\.txt$|^\.well-known\/security\.txt$|^_headers$/;
+    const odd = files.filter((f) => !web.test(f) && !text.test(f));
+    eq(odd.length, 0, 'not website files, add them to .assetsignore: ' + odd.join(', '));
+    assert(files.includes('index.html') && files.includes('seo/index.html') && !files.includes('worker.js'), 'the rules are read correctly');
+  });
+
+  await test('client previews: every page works under our own security headers', async () => {
+    const pages = execFileSync('git', ['ls-files', 'clients/*.html'], { cwd: ROOT, encoding: 'utf8' }).split('\n').filter((f) => f && !/(^|\/)(tests|scripts|notes)\//.test(f) && !/404\.html$/.test(f));
+    assert(pages.length > 10, 'previews found: ' + pages.length);
+    const bad = []; const queue = pages.slice();
+    await Promise.all([1, 2, 3].map(async () => {
+      const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, reducedMotion: 'reduce' });
+      for (let f = queue.shift(); f; f = queue.shift()) {
+        const page = await ctx.newPage();
+        page.on('console', (m) => { if (m.type() === 'error') bad.push(f + ': ' + m.text().slice(0, 140)); });
+        page.on('pageerror', (e) => bad.push(f + ': ' + e.message));
+        const res = await page.goto(cspBase + '/' + f.replace(/index\.html$/, ''), { waitUntil: 'load' });
+        if (res.status() !== 200) bad.push(f + ': status ' + res.status());
+        await page.waitForTimeout(150); await page.close();
+      }
+      await ctx.close();
+    }));
+    eq(bad.length, 0, bad.slice(0, 5).join(' | '));
   });
 
   await test('form: mobile keyboards get the right Enter key, capitals and spellcheck', async () => {

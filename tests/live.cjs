@@ -37,7 +37,7 @@ async function waitForDeploy() {
 }
 
 async function pages() {
-  const routes = ['/', '/terms/', '/privacy/', '/refunds/'].concat(stamp.pages().filter((p) => p.startsWith('work/')).map((p) => '/' + p.replace(/index\.html$/, '')));
+  const routes = stamp.pages().filter((p) => !/^(404|thanks)/.test(p)).map((p) => '/' + p.replace(/index\.html$/, ''));
   for (const r of routes) {
     const res = await get(BASE + r);
     const html = await res.text();
@@ -48,13 +48,17 @@ async function pages() {
     else ok(`${r} 200 with security headers`);
   }
   const lost = await get(BASE + '/this-page-does-not-exist/');
+  for (const f of ['/.github/workflows/live.yml', '/tests/site.test.cjs', '/worker.js', '/README.md', '/clients/action-roofing/notes/research.md']) { // working files must never be served
+    const s = (await get(BASE + f)).status;
+    if (s !== 404) fail(`${f} is public (status ${s}): add it to .assetsignore`);
+  }
   if (lost.status === 404) ok('unknown address returns 404'); else fail('unknown address returned ' + lost.status);
 }
 
 async function redirects() {
   const host = new URL(BASE).host;
   /** @type {Array<[string, string, number]>} */
-  const cases = [['/pricing', BASE + '/#pricing', 301], ['/privacy-policy', BASE + '/privacy/', 301], ['/privacy', BASE + '/privacy/', 301], ['/work/', BASE + '/#work', 301]];
+  const cases = [['/pricing', BASE + '/#pricing', 301], ['/privacy-policy', BASE + '/privacy/', 301], ['/privacy', BASE + '/privacy/', 301], ['/work/', BASE + '/#work', 301], ['/Terms/', BASE + '/terms/', 301], ['/seo-services', BASE + '/seo/', 301]];
   if (!host.startsWith('www.') && !/localhost|127\.0\.0\.1/.test(host)) cases.push(['https://www.' + host + '/terms/', BASE + '/terms/', 301]);
   const home = await (await get(BASE + '/')).text();
   const portal = (home.match(/href="(https:\/\/billing\.stripe\.com\/[^"]+)"/) || [])[1];
@@ -114,7 +118,7 @@ async function outsideLinks() {
 async function browser() {
   const b = await chromium.launch(process.env.CHROME_PATH ? { executablePath: process.env.CHROME_PATH } : {});
   const origin = new URL(BASE).origin;
-  for (const r of ['/', '/work/legendary-detailing/', '/terms/']) {
+  for (const r of ['/', '/seo/', '/work/legendary-detailing/', '/terms/']) {
     const ctx = await b.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
     const page = await ctx.newPage();
     const problems = [];
