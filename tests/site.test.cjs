@@ -1506,6 +1506,27 @@ async function launch() {
     eq(bad.length, 0, bad.slice(0, 5).join(' | '));
   });
 
+  await test('form: clicking a choice right after typing always registers, even when a message appears or goes', async () => {
+    for (const [email, after] of [['j@example.com', 'the error goes'], ['j@gmial.com', 'a suggestion appears'], ['bad', 'a new error shows']]) {
+      const { ctx, page } = await openPage(browser, base, { route: '/#start', opts: { viewport: { width: 1280, height: 900 }, reducedMotion: 'reduce' } });
+      await page.click('#f-submit');
+      await page.fill('#f-name', 'J R'); await page.fill('#f-business', 'RP');
+      await page.focus('#f-email'); await page.keyboard.type(email);
+      const chip = page.locator('.chip', { hasText: 'A new website' });
+      await chip.scrollIntoViewIfNeeded();
+      const q = await chip.boundingBox();
+      await page.mouse.move(q.x + q.width / 2, q.y + 6);
+      await page.mouse.down(); await page.waitForTimeout(350); // a slow click
+      eq((await chip.boundingBox()).y, q.y, `${email}: nothing moves while the button is down`);
+      await page.mouse.up();
+      await page.waitForTimeout(100);
+      assert(await chip.locator('input').isChecked(), `${email}: the choice is ticked (${after})`);
+      eq(await page.locator('#f-email-err').isVisible(), email === 'bad', `${email}: the message still updates afterwards`);
+      eq(await page.locator('#f-email-hint').isVisible(), email === 'j@gmial.com', `${email}: suggestion`);
+      await ctx.close();
+    }
+  });
+
   await test('form: mobile keyboards get the right Enter key, capitals and spellcheck', async () => {
     const { ctx, page } = await openPage(browser, base);
     const a = (sel, k) => page.locator(sel).getAttribute(k);

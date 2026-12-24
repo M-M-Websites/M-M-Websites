@@ -40,8 +40,12 @@ async function run(name, base) {
     await check(name, `every page on a ${device}: no errors, nothing sideways, all text visible after scrolling`, async () => {
       for (const route of PAGES) {
         const { ctx, page, problems } = await open(opts, route);
-        await page.evaluate(async () => { for (let y = 0; y < document.body.scrollHeight; y += 400) { window.scrollTo({ top: y, behavior: 'instant' }); await new Promise((f) => setTimeout(f, 40)); } });
-        await page.waitForTimeout(1200); // reveals finish
+        // look at each block the way a visitor does: bring it on screen, then it has to appear
+        const blocks = page.locator('main .reveal');
+        for (let i = 0; i < await blocks.count(); i++) {
+          await blocks.nth(i).evaluate((e) => e.scrollIntoView({ block: 'center', behavior: 'instant' }));
+          await page.waitForFunction((n) => +getComputedStyle(document.querySelectorAll('main .reveal')[n]).opacity > 0.99, i, { timeout: 5000 }).catch(() => { throw new Error(`${route}: block ${i + 1} on screen for 5 seconds without appearing`); });
+        }
         const o = await page.evaluate(() => ({ over: document.documentElement.scrollWidth - window.innerWidth, faint: [...document.querySelectorAll('main .reveal, main .rise')].filter((e) => +getComputedStyle(e).opacity < 0.99).length, h1: document.querySelectorAll('h1').length, font: document.fonts.check('16px Bricolage') }));
         assert(o.over <= 0, `${route} scrolls sideways by ${o.over}px`); assert(o.faint === 0, `${route}: ${o.faint} blocks never appeared`); assert(o.h1 === 1, `${route}: ${o.h1} h1`); assert(o.font, `${route}: web font missing`);
         assert(!problems.length, `${route}: ${problems.join(' | ')}`);

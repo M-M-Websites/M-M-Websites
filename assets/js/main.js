@@ -392,14 +392,26 @@
     return ok;
   }
 
+  /* Leaving a field can show or hide a message, which moves everything below it. When the visitor leaves by
+     clicking something, that must wait until the click is done, or it lands on whatever moved into its place. */
+  var pressing = false;
+  var afterPress = [];
+  document.addEventListener('pointerdown', function () { pressing = true; }, true);
+  ['pointerup', 'pointercancel'].forEach(function (type) {
+    window.addEventListener(type, function () {
+      setTimeout(function () { pressing = false; afterPress.splice(0).forEach(function (fn) { fn(); }); }, 0); // after the click event
+    }, true);
+  });
+  function whenStill(fn) { if (pressing) afterPress.push(fn); else fn(); }
+
   Object.keys(fields).forEach(function (key) {
     var f = fields[key];
-    f.input.addEventListener('blur', function () { if (f.input.value.trim() || f.input.getAttribute('aria-invalid') === 'true') validateField(key); });
+    f.input.addEventListener('blur', function () { whenStill(function () { if (f.input.value.trim() || f.input.getAttribute('aria-invalid') === 'true') validateField(key); }); });
     var timer = null;
     f.input.addEventListener('input', function () {
       if (f.input.getAttribute('aria-invalid') !== 'true') return;
       clearTimeout(timer);
-      timer = setTimeout(function () { validateField(key); }, 250); // debounced, so errors don't flicker per keystroke
+      timer = setTimeout(function () { whenStill(function () { validateField(key); }); }, 250); // debounced, so errors don't flicker per keystroke
     });
   });
   $$('input[name="needs"]', form).forEach(function (c) {
@@ -450,7 +462,7 @@
     });
     emailHint.append('Did you mean ' + fix + '? ', b);
   }
-  fields.email.input.addEventListener('blur', updateEmailHint);
+  fields.email.input.addEventListener('blur', function () { whenStill(updateEmailHint); });
   fields.email.input.addEventListener('input', function () { if (emailHint && !emailHint.hidden) updateEmailHint(); });
 
   /* Saved draft: what a visitor types survives a reload or a trip to another page in the same tab.
