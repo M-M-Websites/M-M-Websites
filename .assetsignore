@@ -21,6 +21,9 @@ package-lock.json
 *.md
 *.log
 .claude
+.github
+prompts
+docs
 outreach
 .mcp.json
 .impeccable

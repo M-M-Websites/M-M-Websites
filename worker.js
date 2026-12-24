@@ -3,11 +3,12 @@ import { VERSIONS } from "./asset-versions.js"; // written by scripts/stamp-asse
 // Paths that have no page of their own but that people (or crawlers trimming a URL) try.
 // /work/ is what the case study breadcrumbs point at; the others are short links that are easy
 // to say on a call or put in an email (mnmwebsitesforyou.com/pricing). Each goes to its section.
-const SECTIONS = { work: "work", pricing: "pricing", seo: "seo", services: "services", process: "process", faq: "faq", contact: "start", start: "start" };
+const SECTIONS = { work: "work", pricing: "pricing", services: "services", process: "process", faq: "faq", contact: "start", start: "start" };
 const REDIRECTS = {};
 for (const [path, id] of Object.entries(SECTIONS)) REDIRECTS["/" + path] = REDIRECTS["/" + path + "/"] = "/#" + id;
-// Names people guess for the policy pages.
+// Names people guess for the pages we have.
 const ALIASES = {
+  home: "/", about: "/#why", portfolio: "/#work", prices: "/#pricing", faqs: "/#faq", "contact-us": "/#start", quote: "/#start", "seo-services": "/seo/",
   "privacy-policy": "/privacy/", "privacy-notice": "/privacy/",
   "terms-of-service": "/terms/", "terms-and-conditions": "/terms/", "terms-of-use": "/terms/", "tos": "/terms/",
   refund: "/refunds/", "refund-policy": "/refunds/", "refunds-policy": "/refunds/", cancellation: "/refunds/", "cancellation-policy": "/refunds/",
@@ -64,12 +65,19 @@ export default {
         },
       });
     }
-    // Static assets add a missing trailing slash (/privacy -> /privacy/) with a temporary 307.
-    // Make it permanent, so search engines keep only the slash URL.
+    // /Terms/ or /WORK/AVO-Advertising: addresses are lowercase, so try that before giving up.
+    if (res.status === 404 && url.pathname !== key) {
+      const lower = new URL(url);
+      lower.pathname = key;
+      const found = await env.ASSETS.fetch(new Request(lower, { method: "HEAD" }));
+      if (found.status < 400) return redirect(lower.toString(), 301);
+    }
+    // Static assets add a missing trailing slash (/privacy -> /privacy/) and drop index.html with a temporary 307.
+    // Make both permanent, so search engines keep only the one URL.
     if (res.status === 307) {
       const loc = res.headers.get("location");
       const next = loc && new URL(loc, url);
-      if (next && next.origin === url.origin && next.pathname === url.pathname + "/") return redirect(next.toString(), 301);
+      if (next && next.origin === url.origin && (next.pathname === url.pathname + "/" || next.pathname === url.pathname.replace(/index\.html$/, ""))) return redirect(next.toString(), 301);
     }
     // site.css?v=<hash> and main.js?v=<hash> are cached for a year (_headers). While a deploy spreads, a new page
     // can ask a location that still has the old file: don't let a browser keep that mismatch.
