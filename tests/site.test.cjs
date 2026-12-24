@@ -1506,6 +1506,12 @@ async function launch() {
     eq(bad.length, 0, bad.slice(0, 5).join(' | '));
   });
 
+  await test('hero: the pencil marks have their own layer, so Safari does not redraw the photo under them', async () => {
+    const { ctx, page } = await openPage(browser, base);
+    eq(await page.locator('.proof__marks').evaluate((e) => getComputedStyle(e).willChange), 'transform', 'own layer');
+    await ctx.close();
+  });
+
   await test('form: clicking a choice right after typing always registers, even when a message appears or goes', async () => {
     for (const [email, after] of [['j@example.com', 'the error goes'], ['j@gmial.com', 'a suggestion appears'], ['bad', 'a new error shows']]) {
       const { ctx, page } = await openPage(browser, base, { route: '/#start', opts: { viewport: { width: 1280, height: 900 }, reducedMotion: 'reduce' } });

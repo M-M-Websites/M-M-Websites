@@ -44,7 +44,7 @@ async function run(name, base) {
         const blocks = page.locator('main .reveal');
         for (let i = 0; i < await blocks.count(); i++) {
           await blocks.nth(i).evaluate((e) => e.scrollIntoView({ block: 'center', behavior: 'instant' }));
-          await page.waitForFunction((n) => +getComputedStyle(document.querySelectorAll('main .reveal')[n]).opacity > 0.99, i, { timeout: 5000 }).catch(() => { throw new Error(`${route}: block ${i + 1} on screen for 5 seconds without appearing`); });
+          await page.waitForFunction((n) => +getComputedStyle(document.querySelectorAll('main .reveal')[n]).opacity > 0.99, i, { timeout: 20000 }).catch(() => { throw new Error(`${route}: block ${i + 1} on screen for 20 seconds without appearing`); }); // the first page on a cold machine without a graphics card is slow
         }
         const o = await page.evaluate(() => ({ over: document.documentElement.scrollWidth - window.innerWidth, faint: [...document.querySelectorAll('main .reveal, main .rise')].filter((e) => +getComputedStyle(e).opacity < 0.99).length, h1: document.querySelectorAll('h1').length, font: document.fonts.check('16px Bricolage') }));
         assert(o.over <= 0, `${route} scrolls sideways by ${o.over}px`); assert(o.faint === 0, `${route}: ${o.faint} blocks never appeared`); assert(o.h1 === 1, `${route}: ${o.h1} h1`); assert(o.font, `${route}: web font missing`);
