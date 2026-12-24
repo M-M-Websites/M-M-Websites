@@ -18,7 +18,7 @@ const ROOT = path.resolve(__dirname, '..');
 const ASSETS = ['assets/css/site.css', 'assets/js/main.js'];
 
 function pages() {
-  const list = ['index.html', '404.html', 'thanks/index.html', 'terms/index.html', 'privacy/index.html', 'refunds/index.html'];
+  const list = ['index.html', '404.html', 'thanks/index.html', 'seo/index.html', 'terms/index.html', 'privacy/index.html', 'refunds/index.html'];
   for (const d of fs.readdirSync(path.join(ROOT, 'work'))) {
     if (fs.existsSync(path.join(ROOT, 'work', d, 'index.html'))) list.push(`work/${d}/index.html`);
   }

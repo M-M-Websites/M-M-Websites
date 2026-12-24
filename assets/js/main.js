@@ -6,7 +6,15 @@
 (function () {
   'use strict';
 
-  var raw = window.MM_CONFIG || {};
+  // The inline script in <head> goes back to the no-JavaScript page if this file doesn't get as far as "ready" (below).
+  var root = document.documentElement;
+  root.classList.remove('no-js');
+  root.classList.add('js');
+
+  // config.js didn't load (a dropped connection)? Use the address the form itself posts to, so requests still reach us.
+  var formAction = document.querySelector('#project-form');
+  var formTo = formAction && /^https:\/\/formsubmit\.co\/([^\s/?#@]+@[^\s/?#]+)$/.exec(formAction.getAttribute('action') || '');
+  var raw = window.MM_CONFIG || (formTo ? { formEmail: formTo[1], businessEmail: formTo[1] } : {});
   var str = function (v) { return typeof v === 'string' ? v.trim() : ''; };
   var CFG = {
     formEmail: str(raw.formEmail),
@@ -196,6 +204,7 @@
   } else {
     revealables.forEach(function (n) { n.classList.add('is-in'); });
   }
+  root.classList.add('ready'); // the menu and hidden-until-scrolled content are in this script's hands now
 
   var reduceMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
@@ -542,6 +551,15 @@
     nodes.push('.');
     return nodes;
   }
+  /* an email with everything typed so far, for when the form can't send */
+  function emailLink(data, text) {
+    var msg = data.message.length > 1200 ? data.message.slice(0, 1200) + '\u2026' : data.message; // some mail apps cut very long links
+    var body = 'Name: ' + data.name + '\nBusiness: ' + data.business + '\nEmail: ' + data.email +
+      (data.phone ? '\nPhone: ' + data.phone : '') + (data.website ? '\nWebsite: ' + data.website : '') +
+      '\nNeeds: ' + data.needs +
+      (data.timeline ? '\nTimeline: ' + data.timeline : '') + (msg ? '\n\n' + msg : '');
+    return el('a', { href: 'mailto:' + CFG.businessEmail + '?subject=' + encodeURIComponent(data._subject) + '&body=' + encodeURIComponent(body) }, text);
+  }
   function payload() {
     var get = function (n) { var i = form.elements[n]; return i ? String(i.value || '').trim() : ''; };
     return {
@@ -592,12 +610,7 @@
     if (!connected) {
       var nodes = ['Not sent. This form isn’t connected to an inbox yet, so your details stayed on this page and nothing was sent.'];
       if (CFG.businessEmail) {
-        var body = 'Name: ' + data.name + '\nBusiness: ' + data.business + '\nEmail: ' + data.email +
-          (data.phone ? '\nPhone: ' + data.phone : '') + (data.website ? '\nWebsite: ' + data.website : '') +
-          '\nNeeds: ' + data.needs +
-          (data.timeline ? '\nTimeline: ' + data.timeline : '') + (data.message ? '\n\n' + data.message : '');
-        var mail = el('a', { href: 'mailto:' + CFG.businessEmail + '?subject=' + encodeURIComponent(data._subject) + '&body=' + encodeURIComponent(body) }, 'Send these details by email instead');
-        nodes.push(' ', mail, '.');
+        nodes.push(' ', emailLink(data, 'Send these details by email instead'), '.');
       } else {
         nodes = nodes.concat(fallbackNodes());
       }
@@ -652,11 +665,12 @@
       done.hidden = false;
       done.focus();
     }).catch(function (err) {
+      var byEmail = CFG.businessEmail ? [' Or ', emailLink(data, 'email us these details'), ' in one tap.'] : [];
       if (err && err.name === 'AbortError') { // no answer in time: it may or may not have arrived
-        setStatus('error', ['This is taking too long, so we can’t tell whether your details arrived. Everything you typed is still here: please press Send again. If we get it twice, that’s fine.'].concat(fallbackNodes()));
+        setStatus('error', ['This is taking too long, so we can’t tell whether your details arrived. Everything you typed is still here: please press Send again. If we get it twice, that’s fine.'].concat(byEmail, fallbackNodes()));
         return;
       }
-      setStatus('error', ['Sorry, your details didn’t send. Nothing is lost: everything you typed is still here, so please try again in a moment.'].concat(fallbackNodes()));
+      setStatus('error', ['Sorry, your details didn’t send. Nothing is lost: everything you typed is still here, so please try again in a moment.'].concat(byEmail, fallbackNodes()));
     }).then(function () {
       sending = false;
       clearTimeout(slow);

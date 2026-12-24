@@ -743,7 +743,9 @@ fieldset.field { border: 0; padding: 0; margin: 0; }
   h1, h2, h3 { break-after: avoid; }
   main section, .section { padding-block: 1.25rem !important; min-height: 0 !important; }
   .btn { background: none !important; color: #000 !important; border: 1px solid #000 !important; box-shadow: none !important; }
-  .reveal, .rise, .steps { opacity: 1 !important; transform: none !important; }
+  /* print the finished page: no half-run animation, blur or fade (FAQ answers open at the last moment) */
+  *, *::before, *::after { animation: none !important; transition: none !important; }
+  .reveal, .rise, .steps, .qa__body { opacity: 1 !important; transform: none !important; filter: none !important; }
   /* policy pages: show where each link goes */
   .legal a[href^="http"]::after, .legal a[href^="mailto:"]::after { content: " (" attr(href) ")"; font-size: 0.85em; word-break: break-all; }
   .legal a[href^="mailto:"]::after { content: ""; }
@@ -786,6 +788,9 @@ fieldset.field { border: 0; padding: 0; margin: 0; }
 .seo { border-top: 1px solid var(--rule); }
 .seo__plan { display: grid; gap: 2.5rem; margin-top: clamp(3rem, 7vw, 5rem); }
 @media (min-width: 60em) { .seo__plan { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: var(--s-8); align-items: start; } }
+.seo__ledger { margin-top: var(--s-6); }
+.seo__more { margin-top: var(--s-5); }
+.seo__more a { font-weight: 600; }
 .seo__plan-title { font-size: clamp(1.4rem, 1vw + 1.1rem, 1.75rem); }
 .seo .bill .btn { margin-top: var(--s-5); }
 
