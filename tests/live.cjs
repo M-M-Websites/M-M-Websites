@@ -97,6 +97,23 @@ async function stripeLinks() {
   }
 }
 
+/* The service that delivers project requests. It is only asked whether it's up and would accept a request
+   from our page (the browser's own preflight question): nothing is submitted, so no email is sent. */
+async function formService() {
+  const home = await (await get(BASE + '/')).text();
+  const action = (home.match(/<form id="project-form"[^>]*action="(https:\/\/formsubmit\.co\/([^"]+))"/) || []);
+  if (!action[1]) return fail('the project form no longer posts to FormSubmit');
+  const config = await (await get(BASE + '/assets/js/config.js')).text();
+  if (!config.includes(`'${action[2]}'`)) fail(`config.js and the form disagree about where requests go (the form says ${action[2]})`);
+  const ask = async (url, init) => { for (let i = 0; i < 3; i++) { try { return await fetch(url, { signal: AbortSignal.timeout(20000), ...init }); } catch (e) { await sleep(5000); } } return null; };
+  const pre = await ask('https://formsubmit.co/ajax/' + encodeURIComponent(action[2]), { method: 'OPTIONS', headers: { origin: CANON, 'access-control-request-method': 'POST', 'access-control-request-headers': 'content-type' } });
+  if (!pre || pre.status >= 500) return fail(`FormSubmit is not answering (${pre ? pre.status : 'no response'}): project requests can't be delivered right now. The form offers email instead`);
+  const allow = pre.headers.get('access-control-allow-origin');
+  if (pre.status === 403 || pre.status === 429) warn(`FormSubmit answered ${pre.status} to the check (bot protection?): send a test request by hand`);
+  else if (allow !== '*' && allow !== CANON) fail(`FormSubmit would refuse requests from our page (status ${pre.status}, allows "${allow}")`);
+  else ok(`FormSubmit is up and accepts requests from our page (${pre.status}; nothing was sent)`);
+}
+
 /* links to other companies' sites (such as a client's live site from its case study) */
 async function outsideLinks() {
   const found = new Map();
@@ -140,7 +157,7 @@ async function browser() {
   console.log('Live check of ' + BASE);
   if (process.argv.includes('--wait-for-deploy')) await waitForDeploy();
   if (!failures.length) {
-    for (const step of [pages, redirects, sitemapAndSecurityTxt, stripeLinks, outsideLinks, browser]) {
+    for (const step of [pages, redirects, sitemapAndSecurityTxt, stripeLinks, formService, outsideLinks, browser]) {
       try { await step(); } catch (e) { fail(`${step.name}: ${e.message}`); }
     }
   }

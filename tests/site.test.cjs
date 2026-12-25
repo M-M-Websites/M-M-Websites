@@ -1533,12 +1533,60 @@ async function launch() {
     }
   });
 
+  await test('hero: the main paragraph is never hidden while the page opens', async () => {
+    const ctx = await browser.newContext({ viewport: { width: 390, height: 844 } }); const page = await ctx.newPage();
+    await page.route('**/*.woff2', () => {}); // the web font never arrives
+    await page.goto(base + '/', { waitUntil: 'commit' });
+    await page.locator('.hero__lede').waitFor({ state: 'attached' });
+    await page.waitForFunction(() => document.styleSheets.length > 0);
+    for (let i = 0; i < 5; i++) { const s = await page.locator('.hero__lede').evaluate((e) => [getComputedStyle(e).opacity, getComputedStyle(e).filter].join()); eq(s, '1,none', 'visible and sharp from the first frame'); await page.waitForTimeout(60); }
+    await ctx.close();
+  });
+
+  await test('form: a request is delivered even if the visitor leaves, and another one can be sent afterwards', async () => {
+    const { ctx, page, problems, formRequests } = await openPage(browser, base, { mock: (r) => r.fulfill({ status: 200, contentType: 'application/json', body: '{"success":"true"}' }) });
+    await page.evaluate(() => { const f = window.fetch; window.fetch = (u, o) => { window.__keep = o && o.keepalive; return f(u, o); }; });
+    await fillValid(page); await page.click('#f-submit'); await page.locator('#form-done').waitFor({ state: 'visible' });
+    eq(await page.evaluate(() => window.__keep), true, 'sent with keepalive');
+    await page.locator('#form-again').click();
+    assert(await page.locator('#project-form').isVisible() && !(await page.locator('#form-done').isVisible()), 'the form is back');
+    eq(await page.inputValue('#f-email'), 'jordan@example.com', 'contact details kept'); eq(await page.inputValue('#f-message'), '', 'message empty');
+    eq(await page.locator('#project-form input:checked').count(), 0, 'choices cleared'); eq(await page.evaluate(() => document.activeElement.name), 'needs', 'focus on the first question to answer');
+    await page.locator('input[data-key="seo"]').check(); await page.click('#f-submit'); await page.locator('#form-done').waitFor({ state: 'visible' });
+    eq(formRequests.length, 2, 'two requests'); eq(formRequests[1].body.needs, 'SEO optimization', 'the second has its own needs');
+    assert(!/Booking or quote/.test(await page.locator('#done-summary').innerText()), 'and its own summary');
+    await axe(page, 'confirmation with send another'); eq(problems.length, 0, problems.join('; ')); await ctx.close();
+  });
+
+  await test('form: autofill clears errors, and screen readers hear everything that needs fixing', async () => {
+    const { ctx, page } = await openPage(browser, base, { route: '/#start' });
+    await page.click('#f-submit');
+    eq(await page.locator('#form-summary').innerText(), 'Not sent yet. 4 fields need fixing: Your name, Business name, Email, What do you need?', 'announced');
+    eq(await page.locator('#form-summary').getAttribute('role'), 'alert', 'as an alert');
+    await page.evaluate(() => { for (const [id, v] of [['f-name', 'Dana'], ['f-business', 'DR'], ['f-email', 'dana@example.com']]) { const e = document.getElementById(id); e.value = v; e.dispatchEvent(new Event('change', { bubbles: true })); } }); // how autofill does it
+    for (const id of ['#f-name-err', '#f-business-err', '#f-email-err']) assert(!(await page.locator(id).isVisible()), id + ' gone');
+    await page.click('#f-submit');
+    eq(await page.locator('#form-summary').innerText(), 'Not sent yet. 1 field needs fixing: What do you need?', 'counts again');
+    await ctx.close();
+  });
+
+  await test('links to the SEO page where people ask about it; full footer label on tablets', async () => {
+    const { ctx, page } = await openPage(browser, base, { route: '/#faq-seo', opts: { viewport: { width: 820, height: 1180 } } });
+    eq((await page.locator('.footer a.nav__seo').innerText()).replace(/\s+/g, ' ').trim(), 'SEO services', 'footer on a tablet');
+    eq((await page.locator('#nav-list a.nav__seo').innerText()).trim(), 'SEO', 'the header stays short there');
+    await page.locator('#faq-seo .qa__body a').click(); await page.waitForLoadState('networkidle'); assert(page.url().endsWith('/seo/'), 'from the FAQ');
+    for (const p of ['/thanks/', '/missing-page/']) { await page.goto(base + p, { waitUntil: 'networkidle' }); eq(await page.locator('a[href="/seo/"]').count(), 1, p + ' links to it'); }
+    const { width, height } = await page.evaluate(async (u) => { const i = new Image(); i.src = u; await i.decode(); return { width: i.naturalWidth, height: i.naturalHeight }; }, base + '/assets/img/og-seo.jpg');
+    eq(width + 'x' + height, '1200x630', 'its own share image'); await ctx.close();
+  });
+
   await test('form: mobile keyboards get the right Enter key, capitals and spellcheck', async () => {
     const { ctx, page } = await openPage(browser, base);
     const a = (sel, k) => page.locator(sel).getAttribute(k);
     for (const id of ['#f-name', '#f-business', '#f-email', '#f-phone', '#f-website']) eq(await a(id, 'enterkeyhint'), 'next', `${id} enterkeyhint`);
     eq(await a('#f-name', 'autocapitalize'), 'words', 'name capitals'); eq(await a('#f-business', 'autocapitalize'), 'words', 'business capitals');
-    for (const id of ['#f-email', '#f-website']) { eq(await a(id, 'autocapitalize'), 'off', `${id} no capitals`); eq(await a(id, 'spellcheck'), 'false', `${id} no spellcheck`); }
+    eq(await a('#f-website', 'autocapitalize'), 'off', 'website no capitals'); // type=email never capitalises, so it needs no attribute
+    for (const id of ['#f-email', '#f-website']) { eq(await a(id, 'spellcheck'), 'false', `${id} no spellcheck`); }
     await ctx.close();
   });
 
@@ -1789,7 +1837,7 @@ async function launch() {
     const broken = await page.evaluate(() => [...document.styleSheets].length);
     assert(broken >= 1, 'stylesheet loaded on a nested path');
     const popular = await page.$$eval('.lost__links a', (as) => as.map((a) => a.getAttribute('href')));
-    for (const h of ['/#pricing', '/work/legendary-detailing/', '/work/avo-advertising/', '/#seo', '/#faq', PORTAL_LINK]) assert(popular.includes(h), `404 links to ${h}`);
+    for (const h of ['/#pricing', '/work/legendary-detailing/', '/work/avo-advertising/', '/seo/', '/#faq', PORTAL_LINK]) assert(popular.includes(h), `404 links to ${h}`);
     for (const h of popular.filter((x) => x.startsWith('/'))) eq((await page.request.get(base + h.split('#')[0])).status(), 200, `404 link ${h} loads`);
     await axe(page, '404');
     await page.click('text=Go to the home page');

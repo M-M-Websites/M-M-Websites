@@ -16,7 +16,7 @@
     "axe-core": "^4.10.0",
     "eslint": "^9.39.5",
     "globals": "^15.15.0",
-    "html-validate": "^9.7.2",
+    "html-validate": "^11.30.0",
     "playwright": "^1.48.0",
     "stylelint": "^16.26.1",
     "stylelint-config-recommended": "^14.0.1",
