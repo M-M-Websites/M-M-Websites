@@ -1580,6 +1580,24 @@ async function launch() {
     eq(width + 'x' + height, '1200x630', 'its own share image'); await ctx.close();
   });
 
+  await test('header: menu links stay readable (4.5:1) over every part of the page, light and dark', async () => {
+    const lum = (c) => { const f = c.map((v) => { const x = v / 255; return x <= 0.03928 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4; }); return 0.2126 * f[0] + 0.7152 * f[1] + 0.0722 * f[2]; };
+    for (const colorScheme of ['light', 'dark']) {
+      const { ctx, page } = await openPage(browser, base, { opts: { viewport: { width: 1280, height: 800 }, colorScheme, reducedMotion: 'reduce' } });
+      const c = await page.evaluate(() => { // the see-through header over the dark band and over the text colour, the two extremes on the page
+        const px = (color) => { const k = document.createElement('canvas'); k.width = 1; k.height = 1; const g = k.getContext('2d'); g.fillStyle = color; g.fillRect(0, 0, 1, 1); const d = [...g.getImageData(0, 0, 1, 1).data]; return [...d.slice(0, 3), d[3] / 255]; };
+        const link = document.querySelector('#nav-list a:not(.nav__seo)'); link.setAttribute('aria-current', 'true');
+        return { bar: px(getComputedStyle(document.querySelector('.masthead')).backgroundColor), ink: px(getComputedStyle(link).color), band: px(getComputedStyle(document.querySelector('.work')).backgroundColor), text: px(getComputedStyle(document.body).color) };
+      });
+      for (const under of [c.band, c.text]) {
+        const bg = [0, 1, 2].map((i) => c.bar[i] * c.bar[3] + under[i] * (1 - c.bar[3]));
+        const [a, z] = [lum(c.ink.slice(0, 3)), lum(bg)].sort((p, q) => q - p);
+        assert((a + 0.05) / (z + 0.05) >= 4.5, `${colorScheme}: ${((a + 0.05) / (z + 0.05)).toFixed(2)}:1 over ${under.slice(0, 3)}`);
+      }
+      await ctx.close();
+    }
+  });
+
   await test('form: mobile keyboards get the right Enter key, capitals and spellcheck', async () => {
     const { ctx, page } = await openPage(browser, base);
     const a = (sel, k) => page.locator(sel).getAttribute(k);

@@ -156,4 +156,6 @@ The timed live check now runs by itself: December 23 at 19:04 UTC and December 2
 9. After a failed Send, screen readers hear how many fields need fixing and which. "Fields marked are required" is read with the missing words "with an asterisk".
 10. The footer says "SEO services" in full on tablets; a space-saving rule meant for the header had shortened it to "SEO".
 
+Also fixed: over dark parts of the page, the highlighted menu link had a contrast of only 3.4:1 (light mode) or 4.0:1 (dark mode), because the header is see-through. The header is now 94% solid instead of 80%, and a test checks the worst case in both modes.
+
 Tried and dropped: a slimmer main font (weights under 400 and hinting removed). It saved only 6%.
