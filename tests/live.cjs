@@ -109,7 +109,7 @@ async function formService() {
   const pre = await ask('https://formsubmit.co/ajax/' + encodeURIComponent(action[2]), { method: 'OPTIONS', headers: { origin: CANON, 'access-control-request-method': 'POST', 'access-control-request-headers': 'content-type' } });
   if (!pre || pre.status >= 500) return fail(`FormSubmit is not answering (${pre ? pre.status : 'no response'}): project requests can't be delivered right now. The form offers email instead`);
   const allow = pre.headers.get('access-control-allow-origin');
-  if (pre.status === 403 || pre.status === 429) warn(`FormSubmit answered ${pre.status} to the check (bot protection?): send a test request by hand`);
+  if (pre.status === 403 || pre.status === 429) ok(`FormSubmit is up (it answers automated checks with ${pre.status}, so whether it accepts requests can't be confirmed from here)`);
   else if (allow !== '*' && allow !== CANON) fail(`FormSubmit would refuse requests from our page (status ${pre.status}, allows "${allow}")`);
   else ok(`FormSubmit is up and accepts requests from our page (${pre.status}; nothing was sent)`);
 }

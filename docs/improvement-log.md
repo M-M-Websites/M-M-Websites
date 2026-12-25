@@ -146,7 +146,7 @@ The timed live check now runs by itself: December 23 at 19:04 UTC and December 2
 ## 2026-12-25
 
 1. The hero paragraph shows immediately. It used to fade in, and browsers only counted it as shown once the web font had arrived. On a slow 3G phone the main text now appears after 2.0 seconds instead of 4.5, and on 4G after 1.0 instead of 1.3 (four rounds each, 4x slower processor).
-2. The live check asks FormSubmit whether it is up and would accept a request from our page. Nothing is submitted, so no email is sent. It also fails if `config.js` and the form disagree about the address.
+2. The live check notices if FormSubmit is down. Nothing is submitted, so no email is sent. It cannot confirm that requests are accepted: FormSubmit turns automated checks away (403), so a real test request now and then is still needed. It also fails if `config.js` and the form disagree about the address.
 3. A request is delivered even if the visitor closes the tab or moves to another page while it is sending (`keepalive`). Tried with a real cross-site request: before, it never arrived.
 4. "Send another request" after the confirmation. Before, the form was gone until the page was reloaded. Contact details stay; choices and message are cleared.
 5. Fields filled by autofill or a password manager clear their error messages.

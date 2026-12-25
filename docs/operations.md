@@ -19,7 +19,7 @@ What runs where, what watches it, and what to do when something breaks. For how 
 | Check | When | What it covers |
 |---|---|---|
 | **Tests** (`.github/workflows/test.yml`) | Every push to `main`, every pull request, and Mondays 09:17 UTC | Lint, type check, HTML validation, asset stamps, and the full Playwright + axe-core suite with the newest Chromium. A second job, *browsers*, runs the main journeys in WebKit (Safari and every iPhone) and Firefox. |
-| **Live site** (`.github/workflows/live.yml`) | Every push (after the deploy lands) and every 6 hours (GitHub can delay or drop a scheduled run) | Waits until the live site serves the pushed version, then checks every page, security headers, redirects, the sitemap, `security.txt`, both Stripe Payment Links and Manage billing, FormSubmit (is it up and would it accept a request from our page; nothing is sent), links to other sites (such as avoad.com), and a real phone browser with no console errors. After a push it also tells IndexNow search engines which pages changed. |
+| **Live site** (`.github/workflows/live.yml`) | Every push (after the deploy lands) and every 6 hours (GitHub can delay or drop a scheduled run) | Waits until the live site serves the pushed version, then checks every page, security headers, redirects, the sitemap, `security.txt`, both Stripe Payment Links and Manage billing, FormSubmit (is it up; nothing is sent), links to other sites (such as avoad.com), and a real phone browser with no console errors. After a push it also tells IndexNow search engines which pages changed. |
 
 A failed check shows a red ✗ on the commit in GitHub, and GitHub emails the account that owns the workflow. Open the failed run and read the last lines of the failing step: each problem is written in plain words.
 
@@ -50,7 +50,7 @@ The message names the link and the page it's on. If it's a client's site, check 
 
 ### The "Live site" check says FormSubmit isn't answering
 
-Project requests can't be delivered while FormSubmit is down. Visitors see an error with an "email us these details" link, so check the inbox for those. It normally comes back by itself; if it doesn't within a day, the form needs another delivery service. The check can't tell whether FormSubmit has *activated* our address, so send one real test request now and then.
+Project requests can't be delivered while FormSubmit is down. Visitors see an error with an "email us these details" link, so check the inbox for those. It normally comes back by itself; if it doesn't within a day, the form needs another delivery service. The check only notices when FormSubmit is down: its bot protection turns automated checks away, so it can't confirm that requests are accepted and delivered. Send one real test request now and then.
 
 ### Project requests aren't arriving
 
