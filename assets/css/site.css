@@ -221,7 +221,7 @@ a:hover { text-decoration-color: var(--red); }
 @media (hover: hover) and (pointer: fine) { .nav__list a.nav__seo:hover { background: var(--red); color: var(--paper); } }
 @media (min-width: 47.5em) and (max-width: 68.6875em) {
   .nav__list a { padding: 0 0.6rem; font-size: 0.94rem; }
-  .nav__seo-more { display: none; }
+  .nav__list .nav__seo-more { display: none; } /* room is short in the header only, not in the footer */
 }
 .nav__list a[aria-current="true"]::after { content: ""; position: absolute; left: 0.85rem; right: 0.85rem; bottom: 8px; height: 2px; border-radius: 2px; background: var(--red); }
 .nav__toggle {
@@ -673,7 +673,8 @@ fieldset.field { border: 0; padding: 0; margin: 0; }
   .js .hero__title .rise:nth-child(1) { animation-delay: .05s; }
   .js .hero__title .rise:nth-child(2) { animation-delay: .14s; }
   .js .hero__title .rise:nth-child(3) { animation-delay: .23s; }
-  .js .hero__lede { animation-delay: .38s; }
+  /* the main paragraph slides but never hides: faded in, it counted as shown only once the web font arrived (4.5s instead of 2s on slow 3G) */
+  .js .hero__lede { opacity: 1; filter: none; animation-delay: .05s; }
   .js .hero__actions { animation-delay: .48s; }
   .js .hero__note { animation-delay: .56s; }
 
@@ -870,6 +871,7 @@ fieldset.field { border: 0; padding: 0; margin: 0; }
 /* ---------- form: message counter, and what you sent ---------- */
 .field__count { justify-self: end; font-family: var(--mono); font-size: 0.8rem; color: var(--ink-2); }
 .field__count.is-out { color: var(--red-ink); font-weight: 600; }
+.done__again { margin-top: var(--s-5); }
 .done__summary-label { margin-top: var(--s-4); font-weight: 650; }
 .done__summary { display: grid; gap: var(--s-2); margin: var(--s-2) 0 0; padding: var(--s-4); border-radius: var(--r-m); background: var(--paper-2); font-size: 0.9rem; }
 .done__summary div { display: grid; grid-template-columns: 8.5rem 1fr; gap: var(--s-3); }

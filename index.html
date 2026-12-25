@@ -30,10 +30,10 @@
   <link rel="manifest" href="site.webmanifest">
   <link rel="apple-touch-icon" href="assets/img/apple-touch-icon.png">
   <link rel="preload" href="assets/fonts/bricolage-grotesque-latin-var.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="assets/css/site.css?v=0230d2f5a3">
+  <link rel="stylesheet" href="assets/css/site.css?v=4a4286a42e">
   <script>(function(c){c.replace('no-js','js');function k(){c.contains('ready')||c.replace('js','no-js')}addEventListener('load',k);setTimeout(k,8000)})(document.documentElement.classList)</script>
   <script src="assets/js/config.js" defer></script>
-  <script src="assets/js/main.js?v=5c6a05b4b1" defer></script>
+  <script src="assets/js/main.js?v=d23a23f9b9" defer></script>
 
   <script type="application/ld+json" id="org-jsonld">
   {
@@ -81,7 +81,7 @@
     "@type": "FAQPage",
     "mainEntity": [
       { "@type": "Question", "name": "How much does a website cost?", "acceptedAnswer": { "@type": "Answer", "text": "$999.99 one time to design and build your site, plus $74.99 a month for updates and maintenance. You pay $1,074.98 at signup (the setup fee and your first month), then $74.99 each month after that. SEO optimization is optional, at $249.99 a month. See what’s included." } },
-      { "@type": "Question", "name": "Will SEO bring me more customers?", "acceptedAnswer": { "@type": "Answer", "text": "It’s the work of helping people who are already searching for what you do find your business. We can’t promise a ranking, because Google decides that, but every month we improve your pages and Google Business Profile and show you real numbers from your Search Console. SEO optimization is $249.99 a month and you can cancel anytime." } },
+      { "@type": "Question", "name": "Will SEO bring me more customers?", "acceptedAnswer": { "@type": "Answer", "text": "It’s the work of helping people who are already searching for what you do find your business. We can’t promise a ranking, because Google decides that, but every month we improve your pages and Google Business Profile and show you real numbers from your Search Console. SEO optimization is $249.99 a month and you can cancel anytime. See exactly what it includes." } },
       { "@type": "Question", "name": "How can I pay?", "acceptedAnswer": { "@type": "Answer", "text": "By credit or debit card, Apple Pay or Link, on Stripe’s secure checkout. You’ll accept our Terms of Service at checkout, and Stripe emails you a receipt for every payment." } },
       { "@type": "Question", "name": "How long does it take?", "acceptedAnswer": { "@type": "Answer", "text": "It depends on the number of pages, the features and how quickly content like photos and service lists comes together. You’ll get a timeline after our first conversation, and the process above shows each step." } },
       { "@type": "Question", "name": "Can I see my site before it goes live?", "acceptedAnswer": { "@type": "Answer", "text": "Yes. You review the design and ask for changes before we build it, and you get a preview link to check the finished site before anything goes live. Every step is in How a project runs." } },
@@ -494,7 +494,7 @@
           </details>
           <details class="qa" id="faq-seo">
             <summary>Will SEO bring me more customers?</summary>
-            <div class="qa__body"><p>It’s the work of helping people who are already searching for what you do find your business. We can’t promise a ranking, because Google decides that, but every month we improve your pages and Google Business Profile and show you real numbers from your Search Console. SEO optimization is $249.99 a month and you can cancel anytime.</p></div>
+            <div class="qa__body"><p>It’s the work of helping people who are already searching for what you do find your business. We can’t promise a ranking, because Google decides that, but every month we improve your pages and Google Business Profile and show you real numbers from your Search Console. SEO optimization is $249.99 a month and you can cancel anytime. <a class="hit" href="seo/">See exactly what it includes.</a></p></div>
           </details>
           <details class="qa" id="faq-pay">
             <summary>How can I pay?</summary>
@@ -571,7 +571,8 @@
           <noscript><p class="formcard__offline">JavaScript is off, so this form sends the plain way: fill it in, press Send and you’ll land on a short thank-you page.</p></noscript>
 
           <form id="project-form" class="form" method="post" action="https://formsubmit.co/mnmwebsitesforyou@gmail.com">
-            <p class="form__fine">Fields marked <span class="req" aria-hidden="true">*</span> are required.</p>
+            <p class="form__fine">Fields marked <span class="req" aria-hidden="true">*</span><span class="sr-only">with an asterisk</span> are required.</p>
+            <p class="sr-only" id="form-summary" role="alert"></p>
             <input type="text" name="_honey" class="hp" tabindex="-1" autocomplete="off" aria-hidden="true">
             <!-- Used only when JavaScript is off: FormSubmit emails the details, then sends the visitor to /thanks/ -->
             <input type="hidden" name="_next" value="https://mnmwebsitesforyou.com/thanks/">
@@ -596,7 +597,7 @@
             <div class="form__row form__row--2">
               <div class="field">
                 <label for="f-email">Email <span class="req" aria-hidden="true">*</span></label>
-                <input id="f-email" name="email" type="email" maxlength="254" autocomplete="email" autocapitalize="off" spellcheck="false" enterkeyhint="next" required aria-describedby="f-email-err">
+                <input id="f-email" name="email" type="email" maxlength="254" autocomplete="email" spellcheck="false" enterkeyhint="next" required aria-describedby="f-email-err">
                 <p class="field__err" id="f-email-err" hidden></p>
                 <p class="field__hint" id="f-email-hint" aria-live="polite" hidden></p>
               </div>
@@ -659,6 +660,7 @@
               <li>Our reply comes from <strong>mnmwebsitesforyou@gmail.com</strong>. If it isn’t in your inbox, check spam or promotions.</li>
               <li>While you wait, see <a class="hit" href="#pricing">exactly what the price includes</a> or <a class="hit" href="#work">the sites we’ve built</a>.</li>
             </ul>
+            <p class="done__again"><button class="btn btn--line btn--sm" type="button" id="form-again">Send another request</button></p>
           </div>
         </div>
       </div>

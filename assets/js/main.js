@@ -407,6 +407,8 @@
   Object.keys(fields).forEach(function (key) {
     var f = fields[key];
     f.input.addEventListener('blur', function () { whenStill(function () { if (f.input.value.trim() || f.input.getAttribute('aria-invalid') === 'true') validateField(key); }); });
+    // autofill and password managers can fill a field without any typing: the error goes as soon as the value is right
+    f.input.addEventListener('change', function () { whenStill(function () { if (f.input.getAttribute('aria-invalid') === 'true') validateField(key); }); });
     var timer = null;
     f.input.addEventListener('input', function () {
       if (f.input.getAttribute('aria-invalid') !== 'true') return;
@@ -593,6 +595,18 @@
 
   var sending = false;
   var SEND_TIMEOUT_MS = 20000;
+  /* after sending: another request, with the contact details kept and the project part empty */
+  var again = $('#form-again');
+  if (again) again.addEventListener('click', function () {
+    $$('input[name="needs"], input[name="timeline"]', form).forEach(function (i) { i.checked = false; });
+    form.elements.message.value = '';
+    updateCount();
+    status.hidden = true;
+    $('#form-done').hidden = true;
+    form.hidden = false;
+    $('input[name="needs"]', form).focus();
+  });
+
   form.addEventListener('submit', function (e) {
     e.preventDefault();
     if (sending) return;
@@ -600,6 +614,12 @@
     var firstBad = null;
     Object.keys(fields).forEach(function (key) { if (!validateField(key) && !firstBad) firstBad = fields[key].input; });
     if (!validateNeeds() && !firstBad) firstBad = $('input[name="needs"]', form);
+    var summary = $('#form-summary'); // for screen readers: how much there is to fix, not only the first field
+    if (summary) {
+      var toFix = Object.keys(fields).filter(function (k) { return fields[k].input.getAttribute('aria-invalid') === 'true'; }).map(function (k) { return $('label[for="' + fields[k].input.id + '"]', form).firstChild.textContent.trim(); });
+      if (needsSet.getAttribute('aria-invalid') === 'true') toFix.push('What do you need?');
+      summary.textContent = toFix.length ? 'Not sent yet. ' + toFix.length + (toFix.length === 1 ? ' field needs' : ' fields need') + ' fixing: ' + toFix.join(', ') : '';
+    }
     if (firstBad) {
       status.hidden = true;
       firstBad.focus();
@@ -648,6 +668,7 @@
     fetch('https://formsubmit.co/ajax/' + encodeURIComponent(CFG.formEmail), {
       signal: ctrl ? ctrl.signal : undefined,
       method: 'POST',
+      keepalive: true, // still delivered if the visitor closes the tab or moves on while it's sending
       headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
       body: JSON.stringify(data),
     }).then(function (res) {
@@ -657,19 +678,19 @@
     }).then(function () {
       clearDraft();
       if (restoredNote) restoredNote.hidden = true;
-      var summary = $('#done-summary');
-      if (summary) {
-        summary.textContent = '';
+      var sent = $('#done-summary');
+      if (sent) {
+        sent.textContent = '';
         [['Name', data.name], ['Business', data.business], ['Email', data.email], ['Phone', data.phone], ['Website', data.website],
           ['What you need', data.needs], ['Timeline', data.timeline],
           ['Message', data.message.length > 280 ? data.message.slice(0, 280) + '…' : data.message]].forEach(function (row) {
           if (!row[1]) return;
           var wrap = el('div');
           wrap.append(el('dt', {}, row[0]), el('dd', {}, row[1]));
-          summary.appendChild(wrap);
+          sent.appendChild(wrap);
         });
-        summary.hidden = !summary.children.length;
-        var sumLabel = $('#done-summary-label'); if (sumLabel) sumLabel.hidden = summary.hidden;
+        sent.hidden = !sent.children.length;
+        var sumLabel = $('#done-summary-label'); if (sumLabel) sumLabel.hidden = sent.hidden;
       }
       var done = $('#form-done');
       $('#done-name').textContent = data.name ? ', ' + data.name.split(/\s+/)[0] : '';
