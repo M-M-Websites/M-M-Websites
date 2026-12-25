@@ -142,3 +142,18 @@ Tried and dropped: preloading the second font. First paint came 0.15 seconds soo
 10. Every page of the client previews in `clients/` is tested under our own security headers, which once broke a preview's video (December 18).
 
 The timed live check now runs by itself: December 23 at 19:04 UTC and December 24 at 06:17 UTC, both healthy.
+
+## 2026-12-25
+
+1. The hero paragraph shows immediately. It used to fade in, and browsers only counted it as shown once the web font had arrived. On a slow 3G phone the main text now appears after 2.0 seconds instead of 4.5, and on 4G after 1.0 instead of 1.3 (four rounds each, 4x slower processor).
+2. The live check asks FormSubmit whether it is up and would accept a request from our page. Nothing is submitted, so no email is sent. It also fails if `config.js` and the form disagree about the address.
+3. A request is delivered even if the visitor closes the tab or moves to another page while it is sending (`keepalive`). Tried with a real cross-site request: before, it never arrived.
+4. "Send another request" after the confirmation. Before, the form was gone until the page was reloaded. Contact details stay; choices and message are cleared.
+5. Fields filled by autofill or a password manager clear their error messages.
+6. The SEO page is linked from the SEO answer in the FAQ (and its JSON-LD twin has the same words), the 404 page and the thank-you page. The menu still goes to the home page section.
+7. `/seo/` has its own share image (`assets/img/og-seo.jpg`).
+8. GitHub Actions use `checkout` and `setup-node` v7 (v4 ran on a retired Node version), and html-validate 11 clears the three package warnings. It also pointed out that `autocapitalize` does nothing on an email field, so that is gone.
+9. After a failed Send, screen readers hear how many fields need fixing and which. "Fields marked are required" is read with the missing words "with an asterisk".
+10. The footer says "SEO services" in full on tablets; a space-saving rule meant for the header had shortened it to "SEO".
+
+Tried and dropped: a slimmer main font (weights under 400 and hinting removed). It saved only 6%.

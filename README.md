@@ -4,7 +4,7 @@ The studio website for **M&M Websites**, a small web design studio that designs 
 
 - **Stack:** hand-written HTML, CSS and vanilla JavaScript. No framework, no build step. Live as a Cloudflare Worker with Static Assets (`mnm-websites`). Wrangler can deploy it; Netlify still works as an alternative.
 - **Pages:** home (`index.html`), SEO services (`seo/`), the Legendary Detailing and AVO Advertising case studies (`work/legendary-detailing/`, `work/avo-advertising/`), the Terms of Service (`terms/`), Privacy Policy (`privacy/`) and Refund and Cancellation Policy (`refunds/`) pages, and a branded `404.html`.
-- **Quality:** Stylelint, ESLint and HTML validation, a type check, then a 99-test Playwright + axe-core suite, all passing, run on GitHub for every push and weekly (`.github/workflows/test.yml`). The live site is checked after every deploy and every 6 hours (`.github/workflows/live.yml`). See `docs/operations.md` for what to do when something breaks. Lighthouse 100 for Accessibility, Best Practices and SEO on every page, mobile and desktop (see *Testing*).
+- **Quality:** Stylelint, ESLint and HTML validation, a type check, then a 103-test Playwright + axe-core suite, all passing, run on GitHub for every push and weekly (`.github/workflows/test.yml`). The live site is checked after every deploy and every 6 hours (`.github/workflows/live.yml`). See `docs/operations.md` for what to do when something breaks. Lighthouse 100 for Accessibility, Best Practices and SEO on every page, mobile and desktop (see *Testing*).
 
 ---
 
@@ -136,7 +136,7 @@ npm install
 npx playwright install chromium   # or set CHROME_PATH to an existing Chrome/Chromium
 npm test
 npm run typecheck    # TypeScript checks the Worker, main.js and the tooling (also part of npm test)
-npm run live         # checks the LIVE site: pages, headers, redirects, Stripe and outside links, a real browser
+npm run live         # checks the LIVE site: pages, headers, redirects, Stripe, FormSubmit and outside links, a real browser
 npm run browsers     # the main journeys in Safari's engine (WebKit) and Firefox; GitHub runs it on every push
 npm run lighthouse   # every page, phone and desktop: fails under 100 for Accessibility, Best Practices or SEO, or under 90 Performance
 ```
