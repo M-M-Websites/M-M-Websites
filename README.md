@@ -4,7 +4,7 @@ The studio website for **M&M Websites**, a small web design studio that designs 
 
 - **Stack:** hand-written HTML, CSS and vanilla JavaScript. No framework, no build step. Live as a Cloudflare Worker with Static Assets (`mnm-websites`). Wrangler can deploy it; Netlify still works as an alternative.
 - **Pages:** home (`index.html`), SEO services (`seo/`), the Legendary Detailing and AVO Advertising case studies (`work/legendary-detailing/`, `work/avo-advertising/`), the Terms of Service (`terms/`), Privacy Policy (`privacy/`) and Refund and Cancellation Policy (`refunds/`) pages, and a branded `404.html`.
-- **Quality:** Stylelint, ESLint and HTML validation, a type check, then a 104-test Playwright + axe-core suite, all passing, run on GitHub for every push and weekly (`.github/workflows/test.yml`). The live site is checked after every deploy and every 6 hours (`.github/workflows/live.yml`). See `docs/operations.md` for what to do when something breaks. Lighthouse 100 for Accessibility, Best Practices and SEO on every page, mobile and desktop (see *Testing*).
+- **Quality:** Stylelint, ESLint and HTML validation, a type check, then a 115-test Playwright + axe-core suite, all passing, run on GitHub for every push and weekly (`.github/workflows/test.yml`). The live site is checked after every deploy and every 6 hours (`.github/workflows/live.yml`). See `docs/operations.md` for what to do when something breaks. Lighthouse 100 for Accessibility, Best Practices and SEO on every page, mobile and desktop (see *Testing*).
 
 ---
 
@@ -145,7 +145,7 @@ GitHub Actions runs the same suite on every push to `main` and on pull requests 
 
 **After editing `assets/css/site.css` or `assets/js/main.js`, run `node scripts/stamp-assets.cjs`.** Pages link those two files as `site.css?v=<hash>` and `main.js?v=<hash>`, and `_headers` lets browsers keep each version for a year, so the address must change when the file does. The tests and the GitHub check fail if a page is out of date. `config.js` (contact settings) is not stamped and is rechecked on every visit, so it can be edited without running anything.
 
-`npm test` splits the suite between up to 4 processes (`tests/run.cjs`), about 3 minutes instead of over 6; `node site.test.cjs` runs it in one.
+`npm test` splits the suite between up to 8 processes (`tests/run.cjs`), which takes about a minute and a half; `node site.test.cjs` runs it in one.
 
 The suite starts its own static server and checks:
 

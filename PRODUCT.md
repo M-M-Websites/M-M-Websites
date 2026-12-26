@@ -39,6 +39,7 @@ Fully managed for one flat price. Every client pays $999.99 once for setup and $
 
 ## Evidence on Hand
 
+- Based in Georgia, USA (sole proprietorship, from the Terms). No street address or city is published.
 - Two real clients: Legendary Detailing (mobile auto detailing, Memphis, TN) and AVO Advertising (digital content and advertising, United States). Real screenshots in `assets/img/work/<slug>/`, verified Lighthouse scores and features described in `work/legendary-detailing/` and `work/avo-advertising/`.
 - Absent and never to be invented: testimonials, client counts, years in business, stats, awards, team photos.
 

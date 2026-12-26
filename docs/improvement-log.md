@@ -159,3 +159,18 @@ The timed live check now runs by itself: December 23 at 19:04 UTC and December 2
 Also fixed: over dark parts of the page, the highlighted menu link had a contrast of only 3.4:1 (light mode) or 4.0:1 (dark mode), because the header is see-through. The header is now 94% solid instead of 80%, and a test checks the worst case in both modes.
 
 Tried and dropped: a slimmer main font (weights under 400 and hinting removed). It saved only 6%.
+
+## 2026-12-26
+
+1. Browsers without `color-mix()` (Safari before 16.2, Chrome before 111) showed no background at all behind the header and the phone bar, so over dark sections their text was unreadable. They now get solid bars. The usual "write an older line first" doesn't work when the newer line contains `var()`.
+2. "Based in Georgia, USA" is in every footer, next to the form and in `llms.txt`. Until now it was only in the Terms and Privacy pages.
+3. Tabbing past the last link of the phone menu closes it. Before, the next thing focused was hidden behind the open menu (WCAG 2.4.11).
+4. The hero phone floats once and then rests; it goes on while the mouse is over it. Motion that starts by itself has to stop within five seconds (WCAG 2.2.2). A test checks every page.
+5. Legendary Detailing's Lighthouse scores were undated. Measured again on its current code, three runs: 100 for Performance on desktop and 94 on mobile (the page said 99 and 91), 100 for the rest.
+6. The AVO case study said its tests run under "the production Content-Security-Policy". They run under ours; AVO's own Worker doesn't set one. It now says "a strict Content-Security-Policy". "SEO" in both lists of what we built is now "search basics", because the monthly SEO plan is a different thing.
+7. Both case studies link to the SEO page where they describe the search groundwork.
+8. The red glow behind the hero stays next to the phone on screens wider than about 1500px.
+9. The suite takes about 80 seconds instead of 190: the longest test is split per page, and there are two processes per processor, because the tests mostly wait.
+10. The GitHub Actions we use are pinned to exact commits, so a changed tag can't bring in different code.
+
+Tried and dropped: loading the main font without preload, or with low priority. Without it, text appears 0.15 to 0.2 seconds sooner, but in the fallback font for longer; low priority changed nothing.
