@@ -15,7 +15,7 @@
   <meta property="og:locale" content="en_US">
   <meta property="og:type" content="article">
   <meta property="article:published_time" content="2026-12-19">
-  <meta property="article:modified_time" content="2026-12-24">
+  <meta property="article:modified_time" content="2026-12-26">
   <meta property="og:site_name" content="M&amp;M Websites">
   <meta property="og:title" content="AVO Advertising Case Study | M&amp;M Websites">
   <meta property="og:description" content="A hand-built site for a creative studio: a live 3D hero, clear per-service prices and one-tap request buttons.">
@@ -32,10 +32,10 @@
   <link rel="manifest" href="../../site.webmanifest">
   <link rel="apple-touch-icon" href="../../assets/img/apple-touch-icon.png">
   <link rel="preload" href="../../assets/fonts/bricolage-grotesque-latin-var.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="../../assets/css/site.css?v=7fdcf678d5">
+  <link rel="stylesheet" href="../../assets/css/site.css?v=eb834df4ee">
   <script>(function(c){c.replace('no-js','js');function k(){c.contains('ready')||c.replace('js','no-js')}addEventListener('load',k);setTimeout(k,8000)})(document.documentElement.classList)</script>
   <script src="../../assets/js/config.js" defer></script>
-  <script src="../../assets/js/main.js?v=d23a23f9b9" defer></script>
+  <script src="../../assets/js/main.js?v=0b95c7e47b" defer></script>
 
   <script type="application/ld+json">
   {
@@ -58,7 +58,7 @@
     "description": "How M&M Websites built a 3D, motion-rich site for AVO Advertising, a creative studio, with clear per-service prices and one-tap request buttons.",
     "inLanguage": "en-US",
     "datePublished": "2026-12-19",
-    "dateModified": "2026-12-24",
+    "dateModified": "2026-12-26",
     "isPartOf": { "@type": "WebSite", "@id": "https://mnmwebsitesforyou.com/#website", "url": "https://mnmwebsitesforyou.com/", "name": "M&M Websites" },
     "publisher": { "@type": "ProfessionalService", "@id": "https://mnmwebsitesforyou.com/#business", "name": "M&M Websites", "url": "https://mnmwebsitesforyou.com/" },
     "about": { "@type": "ProfessionalService", "name": "AVO Advertising", "description": "AI-powered video production, graphics, promotional content and web application development", "url": "https://avoad.com/", "address": { "@type": "PostalAddress", "addressCountry": "US" } },
@@ -105,10 +105,10 @@
         </nav>
         <h1 id="cs-title">AVO Advertising: a 3D site for a creative studio, with prices anyone can act on</h1>
         <p class="cs-hero__lede">AVO Advertising is a creative studio in the United States that makes AI-powered video, graphics, custom promotional content and web applications for businesses. Their site had two jobs: look like the work they sell, and make it easy to order one graphic or video, or start a monthly bundle.</p>
-        <p class="cs-dates">Published <time datetime="2026-12-19">December 19, 2026</time> · Updated <time datetime="2026-12-24">December 24, 2026</time></p>
+        <p class="cs-dates">Published <time datetime="2026-12-19">December 19, 2026</time> · Updated <time datetime="2026-12-26">December 26, 2026</time></p>
         <dl class="cs-meta">
           <div><dt>Business</dt><dd>Digital content and advertising, United States</dd></div>
-          <div><dt>What we built</dt><dd>Design, build, 3D hero, pricing, request form, SEO</dd></div>
+          <div><dt>What we built</dt><dd>Design, build, 3D hero, pricing, request form, search basics</dd></div>
           <div><dt>Stack</dt><dd>HTML, CSS, JavaScript and three.js</dd></div>
         </dl>
       </div>
@@ -196,7 +196,7 @@
           <p>The site ships with a regression suite of 33 tests (as of December 2026) built on Playwright and axe-core. Among other things it checks:</p>
           <ul class="cs-list">
             <li>That the 3D scene really draws and moves with the cursor, and that the still frame shows when it shouldn’t run</li>
-            <li>Every page under the production Content-Security-Policy, with no console errors or failed requests</li>
+            <li>Every page under a strict Content-Security-Policy, with no console errors or failed requests</li>
             <li>Zero axe-core accessibility violations on phone and desktop, and no sideways scrolling from 320px to 1440px</li>
             <li>That every price on the site is exactly the one AVO gave us, and that no invented claims appear</li>
             <li>The form’s errors, the pre-filled choices and the no-JavaScript and reduced-motion fallbacks</li>
@@ -205,7 +205,7 @@
         </div>
         <div class="cs-copy">
           <h2>What it runs on</h2>
-          <p>Hand-written HTML, CSS and JavaScript, generated from one small build script that holds the business facts, prices and contact details in one place. three.js is served from the site itself, fonts are self-hosted and images are responsive WebP. It runs on its own Cloudflare Worker at <a class="hit" href="https://avoad.com/">avoad.com</a>.</p>
+          <p>Hand-written HTML, CSS and JavaScript, generated from one small build script that holds the business facts, prices and contact details in one place. three.js is served from the site itself, fonts are self-hosted and images are responsive WebP. Like <a class="hit" href="../../seo/">every site we build</a>, it starts search-ready, with clean page structure, structured data and a sitemap. It runs on its own Cloudflare Worker at <a class="hit" href="https://avoad.com/">avoad.com</a>.</p>
         </div>
       </div>
     </section>
@@ -241,7 +241,7 @@
           <span class="brand__mark" aria-hidden="true">M<span class="amp">&amp;</span>M</span>
           <span class="brand__word">Websites</span>
         </a>
-        <p>Hand-built websites for local service businesses.</p>
+        <p>Hand-built websites for local service businesses. Based in Georgia, USA.</p>
       </div>
       <nav class="footer__nav" aria-label="Footer">
         <ul>

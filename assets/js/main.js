@@ -190,6 +190,10 @@
     document.addEventListener('click', function (e) {
       if (toggle.getAttribute('aria-expanded') === 'true' && !e.target.closest('.nav')) setOpen(false);
     });
+    // tabbing past the last link: close, or what is focused next sits hidden behind the open menu
+    navList.parentNode.addEventListener('focusout', function (e) {
+      if (toggle.getAttribute('aria-expanded') === 'true' && e.relatedTarget && !navList.parentNode.contains(e.relatedTarget)) setOpen(false);
+    });
   }
 
   /* ---------- reveals ---------- */

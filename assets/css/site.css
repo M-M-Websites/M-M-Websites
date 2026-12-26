@@ -191,12 +191,13 @@ a:hover { text-decoration-color: var(--red); }
 .masthead {
   position: sticky; top: 0; z-index: 50;
   background: var(--paper);
-  background: color-mix(in srgb, var(--paper) 94%, transparent);
   border-bottom: 1px solid transparent;
   padding-top: env(safe-area-inset-top);
   transition: border-color var(--t-slow) var(--ease), box-shadow var(--t-slow) var(--ease);
 }
-@supports ((-webkit-backdrop-filter: blur(1px)) or (backdrop-filter: blur(1px))) {
+/* See-through only where the browser knows color-mix(). Older ones (Safari before 16.2, Chrome before 111) can't fall back
+   to an earlier line, because var() hides the problem until it is too late: they would show no background at all. */
+@supports (background: color-mix(in srgb, red 50%, transparent)) and ((-webkit-backdrop-filter: blur(1px)) or (backdrop-filter: blur(1px))) {
   /* 94%: any clearer and the red "you are here" link drops under 4.5:1 while a dark section scrolls beneath */
   .masthead { background: color-mix(in srgb, var(--paper) 94%, transparent); -webkit-backdrop-filter: blur(12px) saturate(1.4); backdrop-filter: blur(12px) saturate(1.4); }
 }
@@ -271,7 +272,7 @@ a:hover { text-decoration-color: var(--red); }
 .hero { position: relative; padding: clamp(2.5rem, 6vw, 5rem) 0 clamp(3rem, 6vw, 4.5rem); overflow: hidden; isolation: isolate; }
 /* a soft red glow behind the proof, like light through tracing paper */
 .hero::before {
-  content: ""; position: absolute; z-index: -1; width: 46rem; height: 46rem; right: -14rem; top: -12rem; border-radius: 50%;
+  content: ""; position: absolute; z-index: -1; width: 46rem; height: 46rem; right: max(-14rem, calc(50% - 59rem)); top: -12rem; /* stays by the phone on very wide screens */ border-radius: 50%;
   background: radial-gradient(closest-side, rgba(200, 54, 27, .13), rgba(200, 54, 27, 0) 70%);
   pointer-events: none;
 }
@@ -563,15 +564,18 @@ fieldset.field { border: 0; padding: 0; margin: 0; }
   .js .dock {
     position: fixed; left: 0; right: 0; bottom: 0; z-index: 60; display: flex; gap: var(--s-2);
     padding: var(--s-2) var(--gutter) calc(var(--s-2) + env(safe-area-inset-bottom));
-    background: var(--paper);
-    background: color-mix(in srgb, var(--paper) 88%, transparent); border-top: 1px solid var(--rule);
-    -webkit-backdrop-filter: blur(12px) saturate(1.4); backdrop-filter: blur(12px) saturate(1.4);
+    background: var(--paper); border-top: 1px solid var(--rule);
     box-shadow: 0 -10px 30px -18px rgba(var(--shadow-rgb), .5);
     transform: translateY(110%); visibility: hidden;
     transition: transform var(--t-slow) var(--ease-in), visibility 0s linear var(--t-slow);
   }
   .js .dock.is-shown { transform: none; visibility: visible; transition: transform var(--t-slow) var(--ease-out), visibility 0s; }
   .dock .btn { flex: 1; min-height: var(--h-m); padding-inline: var(--s-3); font-size: 0.95rem; }
+}
+@supports (background: color-mix(in srgb, red 50%, transparent)) and ((-webkit-backdrop-filter: blur(1px)) or (backdrop-filter: blur(1px))) {
+  @media (max-width: 47.4375em) {
+    .js .dock { background: color-mix(in srgb, var(--paper) 88%, transparent); -webkit-backdrop-filter: blur(12px) saturate(1.4); backdrop-filter: blur(12px) saturate(1.4); }
+  }
 }
 
 /* footer */
@@ -697,7 +701,11 @@ fieldset.field { border: 0; padding: 0; margin: 0; }
   .js .proof__notes .n1 { animation-delay: 1.8s; }
   .js .proof__notes .n2 { animation-delay: 2.55s; }
   .js .proof__notes .n3 { animation-delay: 3.25s; }
-  .js .proof__stage, .js .proof__notes { animation: float 7s ease-in-out 3.6s infinite; }
+  /* one gentle cycle, then still: motion that starts by itself has to stop within 5 seconds (WCAG 2.2.2). It goes on while the mouse is over it. */
+  .js .proof__stage, .js .proof__notes { animation: float 4.6s ease-in-out 3.6s 1; }
+  @media (hover: hover) and (pointer: fine) {
+    .js .proof:hover .proof__stage, .js .proof:hover .proof__notes { animation: float-on 7s ease-in-out infinite; }
+  }
 
   /* scroll reveals: fade, rise and come into focus, staggered */
   .js .reveal { opacity: 0; transform: translateY(14px); filter: blur(4px); transition: opacity .7s var(--ease-out), transform .7s var(--ease-out), filter .7s var(--ease-out); transition-delay: calc(var(--i, 0) * 60ms); }
@@ -723,6 +731,7 @@ fieldset.field { border: 0; padding: 0; margin: 0; }
 @keyframes rule { 0% { transform: scaleX(0); opacity: 1; } 60% { transform: scaleX(1); opacity: 1; } 100% { transform: scaleX(1); opacity: 0; } }
 @keyframes open { from { opacity: 0; transform: translateY(-6px); } to { opacity: 1; transform: none; } }
 @keyframes drop { from { opacity: 0; transform: translateY(-8px); } to { opacity: 1; transform: none; } }
+@keyframes float-on { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-6px); } }
 @keyframes float { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-6px); } }
 @keyframes shake { 0%, 100% { transform: none; } 20%, 60% { transform: translateX(-4px); } 40%, 80% { transform: translateX(4px); } }
 @keyframes shimmer { from { background-position: 100% 0; } to { background-position: 0 0; } }
