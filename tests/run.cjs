@@ -2,7 +2,7 @@
    server, so together they run the whole suite once. Fails if any test fails, if a worker crashes, or
    if the workers didn't between them run every test exactly once.
 
-     node run.cjs              up to 4 workers (never more than the CPU count)
+     node run.cjs              two workers per processor, up to 8 (the tests mostly wait for pages, so the processors stay mostly idle)
      WORKERS=1 node run.cjs    one at a time
      node site.test.cjs        the plain, single-process suite */
 'use strict';
@@ -10,7 +10,7 @@ const { spawn } = require('child_process');
 const os = require('os');
 const path = require('path');
 
-const N = Math.max(1, Number(process.env.WORKERS) || Math.min(4, os.cpus().length));
+const N = Math.max(1, Number(process.env.WORKERS) || Math.min(8, os.cpus().length * 2));
 
 function worker(i) {
   return new Promise((resolve) => {

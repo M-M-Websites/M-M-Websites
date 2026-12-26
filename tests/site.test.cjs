@@ -481,17 +481,17 @@ async function launch() {
   });
 
   /* 11. Accessibility */
-  await test('accessibility: zero axe-core violations on every page at phone and desktop sizes', async () => {
-    for (const opts of [{ viewport: { width: 1440, height: 900 } }, { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true }]) {
-      for (const route of [...PAGES, '/missing-page/']) {
+  for (const route of [...PAGES, '/missing-page/']) { // one test per page, so run.cjs can share them out
+    await test(`accessibility: zero axe-core violations on ${route} at phone and desktop sizes`, async () => {
+      await Promise.all([{ viewport: { width: 1440, height: 900 } }, { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true }].map(async (opts) => {
         const { ctx, page } = await openPage(browser, base, { opts, route });
         await scrollThrough(page);
         await page.waitForTimeout(3600); // let entrance animations finish
         await axe(page, `${route} @${opts.viewport.width}`);
         await ctx.close();
-      }
-    }
-  });
+      }));
+    });
+  }
 
   await test('accessibility: keyboard reaches and operates the form; focus is visible', async () => {
     const { ctx, page } = await openPage(browser, base, { config: { formEmail: 'studio@example.com' } });
@@ -1598,6 +1598,43 @@ async function launch() {
     }
   });
 
+  await test('older browsers: without color-mix() the header and phone bar are solid, not missing', async () => {
+    const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true }); const page = await ctx.newPage();
+    await page.route('**/site.css*', (r) => r.fulfill({ contentType: 'text/css', body: fs.readFileSync(path.join(ROOT, 'assets/css/site.css'), 'utf8').replace(/color-mix\(/g, 'not-known-here(') })); // an unknown function behaves like a missing one
+    await page.goto(base + '/', { waitUntil: 'load' });
+    const bg = await page.evaluate(() => ['.masthead', '.dock'].map((q) => getComputedStyle(document.querySelector(q)).backgroundColor));
+    eq(JSON.stringify(bg), JSON.stringify(['rgb(243, 239, 231)', 'rgb(243, 239, 231)']), 'solid paper colour'); await ctx.close();
+    const now = await openPage(browser, base, { opts: { viewport: { width: 390, height: 844 }, isMobile: true } });
+    assert(/0\.\d+\)$/.test(await now.page.locator('.masthead').evaluate((e) => getComputedStyle(e).backgroundColor)), 'still see-through in current browsers'); await now.ctx.close();
+  });
+
+  await test('motion: nothing moves by itself for more than five seconds (WCAG 2.2.2)', async () => {
+    for (const route of PAGES) {
+      const { ctx, page } = await openPage(browser, base, { route, opts: { viewport: { width: 1280, height: 800 } } });
+      const long = await page.evaluate(() => document.getAnimations().map((a) => ({ n: a.animationName || 'transition', t: a.effect.getTiming() })).filter((x) => x.n !== 'shimmer') /* a loading indicator: allowed, and gone once the picture arrives */.filter((x) => x.t.iterations === Infinity || x.t.duration * x.t.iterations > 5000).map((x) => x.n));
+      eq(long.length, 0, `${route}: ${long.join(', ')}`); await ctx.close();
+    }
+    const { ctx, page } = await openPage(browser, base, { opts: { viewport: { width: 1280, height: 800 } } });
+    await page.locator('.proof__stage').hover(); await page.waitForTimeout(100);
+    eq(await page.locator('.proof__stage').evaluate((e) => getComputedStyle(e).animationName), 'float-on', 'the phone still floats while the mouse is on it'); await ctx.close();
+  });
+
+  await test('phone menu: tabbing past the last link closes it, so nothing is focused behind it', async () => {
+    const { ctx, page } = await openPage(browser, base, { opts: { viewport: { width: 390, height: 844 }, reducedMotion: 'reduce' } });
+    await page.locator('.nav__toggle').focus(); await page.keyboard.press('Enter');
+    const n = await page.locator('#nav-list a').count();
+    for (let i = 0; i < n; i++) { await page.keyboard.press('Tab'); assert(await page.locator('#nav-list').isVisible(), 'stays open while moving through it'); }
+    await page.keyboard.press('Tab');
+    assert(!(await page.locator('#nav-list').isVisible()), 'closed after the last link'); eq(await page.locator('.nav__toggle').getAttribute('aria-expanded'), 'false', 'state announced');
+    await ctx.close();
+  });
+
+  await test('location: every page says where we are based, the same as the Terms; the SEO page is linked from each case study', async () => {
+    const terms = fs.readFileSync(path.join(ROOT, 'terms/index.html'), 'utf8'); assert(/sole proprietorship based in Georgia, USA/.test(terms), 'the source of the fact');
+    for (const route of PAGES) assert(fs.readFileSync(path.join(ROOT, route.slice(1), 'index.html'), 'utf8').includes('Based in Georgia, USA.</p>'), route + ' footer');
+    for (const d of fs.readdirSync(path.join(ROOT, 'work'))) { const h = fs.readFileSync(path.join(ROOT, 'work', d, 'index.html'), 'utf8'); assert(h.includes('href="../../seo/"'), d + ' links the SEO page'); assert(/Lighthouse runs \([A-Z][a-z]+ 20\d\d\)/.test(h), d + ' dates its scores'); }
+  });
+
   await test('form: mobile keyboards get the right Enter key, capitals and spellcheck', async () => {
     const { ctx, page } = await openPage(browser, base);
     const a = (sel, k) => page.locator(sel).getAttribute(k);
@@ -1793,7 +1830,7 @@ async function launch() {
   });
 
   await test('page weight budget: every page stays light (total, requests, scripts, CSS, images)', async () => {
-    for (const route of PAGES) for (const opts of [{ viewport: { width: 390, height: 844 }, isMobile: true }, { viewport: { width: 1440, height: 900 } }]) {
+    for (const opts of [{ viewport: { width: 390, height: 844 }, isMobile: true }, { viewport: { width: 1440, height: 900 } }]) await Promise.all(PAGES.map(async (route) => {
       const { ctx, page } = await openPage(browser, base, { route, opts });
       await scrollThrough(page);
       await page.waitForTimeout(400);
@@ -1816,7 +1853,7 @@ async function launch() {
       assert(w.css <= 75, `${label} CSS ${w.css.toFixed(0)} KB > 75 KB`);
       assert(w.maxImg <= 150, `${label} an image is ${w.maxImg.toFixed(0)} KB > 150 KB`);
       await ctx.close();
-    }
+    }));
   });
 
   await test('case study: structured data dates are real and match the sitemap', async () => {
